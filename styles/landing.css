@@ -61,8 +61,13 @@
   font-size: var(--text-sm);
 }
 
-/* The aurora dissolves into the canvas instead of ending on a hard edge. */
-.landing__hero.aurora::before,
+/* The aurora dissolves into the canvas instead of ending on a hard edge. The glow layer
+   overhangs the hero by 20% on each side (inset: -20%), so the hero ends at about 86% of
+   its height: it must be fully transparent before then, even while drifting. */
+.landing__hero.aurora::before {
+  mask: linear-gradient(to bottom, black 25%, transparent 74%);
+}
+
 .landing__hero.aurora::after {
   mask: linear-gradient(to bottom, black 40%, transparent 100%);
 }
