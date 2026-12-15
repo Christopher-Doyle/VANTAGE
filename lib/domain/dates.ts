@@ -102,6 +102,13 @@ export function formatShortYearMonth(value: YearMonth): string {
   return shortMonthFormatter.format(monthRange(value).start);
 }
 
+const monthNameFormatter = new Intl.DateTimeFormat("en-ZA", { month: "short", timeZone: "UTC" });
+
+/** Month name alone, e.g. "Sept", for chart axes where the year is shown elsewhere. */
+export function formatMonthName(value: YearMonth): string {
+  return monthNameFormatter.format(monthRange(value).start);
+}
+
 /** Posted dates are calendar dates, so they are formatted in UTC to avoid day shifts. */
 export function formatIsoDate(value: IsoDate): string {
   return dayFormatter.format(fromIsoDate(value));

@@ -5,6 +5,7 @@ import {
   daysBetween,
   daysInMonth,
   formatIsoDate,
+  formatMonthName,
   formatYearMonth,
   isIsoDate,
   isYearMonth,
@@ -44,5 +45,8 @@ describe("calendar helpers (UTC storage rule)", () => {
   it("formats for display in en-ZA", () => {
     expect(formatYearMonth("2026-12")).toBe("December 2026");
     expect(formatIsoDate("2026-12-01")).toBe("01 Dec 2026");
+    // Month names come from the first of the month in UTC, so no time zone shifts them.
+    expect(formatMonthName("2026-01")).toBe("Jan");
+    expect(formatMonthName("2026-12")).toBe("Dec");
   });
 });
