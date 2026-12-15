@@ -174,7 +174,7 @@ export function EditDrawer({
         </div>
 
         {readOnly && (
-          <p className="notice" data-tone="warning" role="status">
+          <p className="notice" data-tone="info" role="status">
             <Lock size={18} strokeWidth={1.75} aria-hidden="true" />
             Saving is turned off in the synthetic demo. You can still try categories and splits
             here.

@@ -62,7 +62,7 @@ export function CommitStep({
           : `${plural(counts.toImport, "transaction")} will be added to ${accountLabel} in one step. If anything fails, nothing is added. Imported amounts and dates can’t be edited later; categories and splits can.`}
       </p>
       {isDemo && (
-        <p className="notice" data-tone="warning" role="status">
+        <p className="notice" data-tone="info" role="status">
           <Lock size={18} strokeWidth={1.75} aria-hidden="true" />
           Importing is turned off in the synthetic demo. You can still try the preview with any CSV.
         </p>

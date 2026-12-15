@@ -158,7 +158,7 @@ export function RulesPanel({
       </header>
 
       {readOnly && (
-        <p className="notice" data-tone="warning" role="status">
+        <p className="notice" data-tone="info" role="status">
           <Lock size={18} strokeWidth={1.75} aria-hidden="true" />
           Rules can’t be changed in the synthetic demo. These are the demo’s own rules.
         </p>
