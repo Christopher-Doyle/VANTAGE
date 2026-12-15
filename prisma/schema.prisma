@@ -1,0 +1,304 @@
+// VANTAGE data model. Money columns are BIGINT minor units (cents); never floats.
+// All timestamps are stored in UTC. Externally visible IDs are UUIDs.
+// The same schema is applied to the owner, demo and test databases.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ImportStatus {
+  validated
+  committing
+  completed
+  failed
+}
+
+enum CategoryType {
+  income
+  expense
+  transfer
+}
+
+enum CategorisedBy {
+  none
+  rule
+  manual
+}
+
+enum RolloverMode {
+  none
+  carry_unspent
+}
+
+enum Cadence {
+  weekly
+  monthly
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique @db.VarChar(254)
+  passwordHash String   @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  sessions   Session[]
+  accounts   Account[]
+  categories Category[]
+  budgets    Budget[]
+  rules      CategorisationRule[]
+  forecasts  ForecastRun[]
+  recurring  RecurringItem[]
+
+  @@map("user")
+}
+
+/// Server-side session store. Only a SHA-256 hash of the session token is stored.
+model Session {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  tokenHash  String   @unique @map("token_hash") @db.Char(64)
+  csrfToken  String   @map("csrf_token") @db.VarChar(64)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastSeenAt DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("session")
+}
+
+/// Failed sign-in bookkeeping for rate limiting with backoff. `key` is a hash, never a raw email.
+model LoginThrottle {
+  key          String    @id @db.Char(64)
+  failures     Int       @default(0)
+  lockedUntil  DateTime? @map("locked_until") @db.Timestamptz(3)
+  lastFailedAt DateTime  @default(now()) @map("last_failed_at") @db.Timestamptz(3)
+
+  @@index([lastFailedAt])
+  @@map("login_throttle")
+}
+
+model Account {
+  id                  String   @id @default(uuid()) @db.Uuid
+  userId              String   @map("user_id") @db.Uuid
+  label               String   @db.VarChar(80)
+  currencyCode        String   @default("ZAR") @map("currency_code") @db.Char(3)
+  openingBalanceMinor BigInt   @default(0) @map("opening_balance_minor")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  batches      ImportBatch[]
+  transactions Transaction[]
+  forecasts    ForecastRun[]
+  recurring    RecurringItem[]
+
+  @@index([userId])
+  @@map("account")
+}
+
+model ImportBatch {
+  id             String       @id @default(uuid()) @db.Uuid
+  accountId      String       @map("account_id") @db.Uuid
+  /// SHA-256 of the uploaded bytes; the file itself is never stored.
+  filenameHash   String       @map("filename_hash") @db.Char(64)
+  mappingJson    Json         @map("mapping_json")
+  status         ImportStatus @default(validated)
+  idempotencyKey String       @map("idempotency_key") @db.VarChar(64)
+  /// SHA-256 of the commit request body, to reject a reused key with a different payload.
+  requestHash    String       @map("request_hash") @db.Char(64)
+  insertedCount  Int          @default(0) @map("inserted_count")
+  duplicateCount Int          @default(0) @map("duplicate_count")
+  errorCount     Int          @default(0) @map("error_count")
+  failureCode    String?      @map("failure_code") @db.VarChar(64)
+  importedAt     DateTime?    @map("imported_at") @db.Timestamptz(3)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  account      Account       @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+
+  @@unique([accountId, idempotencyKey])
+  @@index([accountId, createdAt])
+  @@map("import_batch")
+}
+
+/// Financially immutable after import: only category/split annotations change.
+model Transaction {
+  id                 String        @id @default(uuid()) @db.Uuid
+  accountId          String        @map("account_id") @db.Uuid
+  batchId            String        @map("batch_id") @db.Uuid
+  postedAt           DateTime      @map("posted_at") @db.Date
+  amountMinor        BigInt        @map("amount_minor")
+  description        String        @db.VarChar(500)
+  cleanedDescription String        @map("cleaned_description") @db.VarChar(500)
+  sourceReference    String?       @map("source_reference") @db.VarChar(120)
+  fingerprint        String        @db.Char(64)
+  categorisedBy      CategorisedBy @default(none) @map("categorised_by")
+  ruleId             String?       @map("rule_id") @db.Uuid
+  /// Optimistic-concurrency version, exposed as the ETag.
+  version            Int           @default(1)
+  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  account Account             @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  batch   ImportBatch         @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  rule    CategorisationRule? @relation(fields: [ruleId], references: [id], onDelete: SetNull)
+  splits  TransactionSplit[]
+
+  @@unique([accountId, fingerprint])
+  @@index([accountId, postedAt(sort: Desc), id])
+  @@index([batchId])
+  @@index([ruleId])
+  @@map("transaction")
+}
+
+/// sum(split.amount_minor) = transaction.amount_minor for every transaction.
+model TransactionSplit {
+  id            String   @id @default(uuid()) @db.Uuid
+  transactionId String   @map("transaction_id") @db.Uuid
+  categoryId    String?  @map("category_id") @db.Uuid
+  amountMinor   BigInt   @map("amount_minor")
+  note          String?  @db.VarChar(200)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  transaction Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  category    Category?   @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  @@index([transactionId])
+  @@index([categoryId])
+  @@map("transaction_split")
+}
+
+model Category {
+  id         String       @id @default(uuid()) @db.Uuid
+  userId     String       @map("user_id") @db.Uuid
+  name       String       @db.VarChar(60)
+  type       CategoryType
+  parentId   String?      @map("parent_id") @db.Uuid
+  colorIndex Int          @default(0) @map("color_index") @db.SmallInt
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parent    Category?            @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children  Category[]           @relation("CategoryTree")
+  splits    TransactionSplit[]
+  budgets   Budget[]
+  rules     CategorisationRule[]
+  recurring RecurringItem[]
+
+  @@unique([userId, name])
+  @@index([parentId])
+  @@map("category")
+}
+
+model Budget {
+  id           String       @id @default(uuid()) @db.Uuid
+  userId       String       @map("user_id") @db.Uuid
+  categoryId   String       @map("category_id") @db.Uuid
+  /// Calendar month, "YYYY-MM".
+  yearMonth    String       @map("year_month") @db.Char(7)
+  currencyCode String       @default("ZAR") @map("currency_code") @db.Char(3)
+  limitMinor   BigInt       @map("limit_minor")
+  rolloverMode RolloverMode @default(none) @map("rollover_mode")
+  version      Int          @default(1)
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, categoryId, yearMonth])
+  @@index([categoryId])
+  @@map("budget")
+}
+
+model CategorisationRule {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  name        String   @db.VarChar(80)
+  /// Lower number runs first; unique per user so ordering is never ambiguous.
+  priority    Int
+  matcherJson Json     @map("matcher_json")
+  categoryId  String   @map("category_id") @db.Uuid
+  enabled     Boolean  @default(true)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category     Category      @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+
+  @@unique([userId, priority])
+  @@index([categoryId])
+  @@map("categorisation_rule")
+}
+
+/// User-approved scheduled items the forecast applies on their due dates.
+model RecurringItem {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  accountId   String    @map("account_id") @db.Uuid
+  categoryId  String?   @map("category_id") @db.Uuid
+  label       String    @db.VarChar(80)
+  amountMinor BigInt    @map("amount_minor")
+  cadence     Cadence   @default(monthly)
+  /// First due date; later occurrences follow the cadence.
+  startsOn    DateTime  @map("starts_on") @db.Date
+  endsOn      DateTime? @map("ends_on") @db.Date
+  enabled     Boolean   @default(true)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account  Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  category Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([accountId])
+  @@index([categoryId])
+  @@map("recurring_item")
+}
+
+model ForecastRun {
+  id              String   @id @default(uuid()) @db.Uuid
+  userId          String   @map("user_id") @db.Uuid
+  accountId       String   @map("account_id") @db.Uuid
+  asOfDate        DateTime @map("as_of_date") @db.Date
+  horizonDays     Int      @map("horizon_days") @db.SmallInt
+  assumptionsJson Json     @map("assumptions_json")
+  resultsJson     Json     @map("results_json")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([accountId])
+  @@map("forecast_run")
+}
+
+/// Security-relevant mutations. Never holds descriptions, amounts, tokens or passwords.
+model AuditEvent {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String?  @map("user_id") @db.Uuid
+  action        String   @db.VarChar(64)
+  resourceType  String?  @map("resource_type") @db.VarChar(40)
+  resourceId    String?  @map("resource_id") @db.Uuid
+  correlationId String   @map("correlation_id") @db.VarChar(64)
+  metadata      Json?
+  occurredAt    DateTime @default(now()) @map("occurred_at") @db.Timestamptz(3)
+
+  @@index([userId, occurredAt])
+  @@index([occurredAt])
+  @@map("audit_event")
+}
