@@ -18,4 +18,6 @@ const child = spawn(
   ["node_modules/next/dist/bin/next", mode, "-H", host, "-p", port, ...process.argv.slice(3)],
   { stdio: "inherit", env: process.env },
 );
+// Pass stop signals on, so stopping this wrapper never leaves a server holding the port.
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => child.kill(signal));
 child.on("exit", (code) => process.exit(code ?? 1));
