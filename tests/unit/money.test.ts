@@ -3,6 +3,7 @@ import {
   applyPercent,
   currencyExponent,
   divideRounded,
+  formatCompactMoney,
   formatMoney,
   isCurrencyCode,
   moneyParts,
@@ -68,5 +69,19 @@ describe("money (VA-N01: integer minor units only)", () => {
     expect(isCurrencyCode("ZAR")).toBe(true);
     expect(isCurrencyCode("zar")).toBe(false);
     expect(isCurrencyCode("RAND")).toBe(false);
+  });
+});
+
+describe("formatCompactMoney", () => {
+  it("shortens large amounts for chart axes without losing the sign", () => {
+    expect(normalise(formatCompactMoney(0n))).toBe("R 0");
+    expect(normalise(formatCompactMoney(1_250_000n))).toBe("R 12,5K");
+    expect(normalise(formatCompactMoney(150_000_000n))).toBe("R 1,5M");
+    expect(normalise(formatCompactMoney(-450_050n))).toBe("-R 4,5K");
+  });
+
+  it("accepts amounts beyond the float-safe integer range", () => {
+    // 2^53 + 1 rand and one cent, more than a float holds exactly.
+    expect(normalise(formatCompactMoney(900_719_925_474_099_301n))).toBe("R 9007,2T");
   });
 });

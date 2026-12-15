@@ -64,6 +64,26 @@ export function formatMoney(minor: Minor, options: FormatOptions = {}): string {
   return formatter(currency, options.signDisplay ?? "auto").format(decimal as unknown as number);
 }
 
+const compactCache = new Map<string, Intl.NumberFormat>();
+
+/**
+ * Short form for chart axes, such as "R 12 k" or "R 1,5 m". Like formatMoney it passes an
+ * exact decimal string to Intl, so no amount ever goes through a float.
+ */
+export function formatCompactMoney(minor: Minor, currency: string = DEFAULT_CURRENCY): string {
+  let cached = compactCache.get(currency);
+  if (!cached) {
+    cached = new Intl.NumberFormat(DISPLAY_LOCALE, {
+      style: "currency",
+      currency,
+      notation: "compact",
+      maximumFractionDigits: 1,
+    });
+    compactCache.set(currency, cached);
+  }
+  return cached.format(toDecimalString(minor, currencyExponent(currency)) as unknown as number);
+}
+
 export type MoneyParts = {
   sign: "" | "-" | "+";
   symbol: string;
