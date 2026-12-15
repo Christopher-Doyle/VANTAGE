@@ -18,6 +18,21 @@ describe("parseConfig", () => {
     expect(() => parseConfig({ DEMO_MODE: "true" })).toThrow(/DEMO_DATABASE_URL/);
   });
 
+  it("refuses a demo database that is the owner database under another spelling", () => {
+    expect(() =>
+      parseConfig({
+        DATABASE_URL: "postgres://u:p@localhost:54329/vantage",
+        DEMO_DATABASE_URL: "postgres://u:p@127.0.0.1:54329/vantage",
+      }),
+    ).toThrow(/DEMO_DATABASE_URL/);
+    expect(() =>
+      parseConfig({
+        DATABASE_URL: "postgres://u:p@localhost:54329/vantage",
+        DEMO_DATABASE_URL: "postgres://u:p@localhost:54329/vantage_demo",
+      }),
+    ).not.toThrow();
+  });
+
   it("reports invalid fields without echoing their values", () => {
     const secret = "postgres://user:hunter2@host/db";
     let message = "";

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isSameDatabase } from "./db-identity";
 
 const booleanString = z
   .enum(["true", "false", "1", "0"])
@@ -14,6 +15,8 @@ const configSchema = z.object({
   TEST_DATABASE_URL: z.string().min(1).optional(),
   LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
   DEMO_MODE: booleanString,
+  // The https://… address users reach when a reverse proxy serves the app (optional).
+  PUBLIC_ORIGIN: z.url({ protocol: /^https?$/ }).optional(),
   DATA_DIR: z.string().min(1).default("./data"),
   RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(365),
   APP_VERSION: z.string().default("0.0.0"),
@@ -37,6 +40,15 @@ export function parseConfig(env: Record<string, string | undefined>): AppConfig 
   const config = result.data;
   if (config.DEMO_MODE && !config.DEMO_DATABASE_URL) {
     throw new Error("Invalid configuration for: DEMO_DATABASE_URL (required when DEMO_MODE=true)");
+  }
+  if (
+    config.DEMO_DATABASE_URL &&
+    config.DATABASE_URL &&
+    isSameDatabase(config.DEMO_DATABASE_URL, config.DATABASE_URL)
+  ) {
+    throw new Error(
+      "Invalid configuration for: DEMO_DATABASE_URL (must be a different database from DATABASE_URL)",
+    );
   }
   return { ...config, exposedBeyondLoopback: !LOOPBACK_HOSTS.has(config.APP_HOST) };
 }

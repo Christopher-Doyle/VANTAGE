@@ -11,6 +11,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../generated/prisma/client";
 import { fromIsoDate } from "../lib/domain/dates";
 import { DEFAULT_ANCHOR, DEFAULT_SEED, generateSyntheticDataset } from "../lib/domain/synthetic";
+import { DEMO_EMAIL, isSameDatabase } from "../lib/server/db-identity";
 
 if (existsSync(".env")) process.loadEnvFile(".env");
 
@@ -20,11 +21,7 @@ if (!demoUrl) {
   console.error("DEMO_DATABASE_URL is not set.");
   process.exit(1);
 }
-if (
-  ownerUrl &&
-  new URL(demoUrl).pathname === new URL(ownerUrl).pathname &&
-  new URL(demoUrl).host === new URL(ownerUrl).host
-) {
+if (ownerUrl && isSameDatabase(demoUrl, ownerUrl)) {
   console.error("Refusing to seed: DEMO_DATABASE_URL points at the owner database.");
   process.exit(1);
 }
@@ -40,8 +37,19 @@ async function main() {
   // The demo user has no usable password: demo sessions are issued without sign-in.
   const unusableHash = await hash(randomBytes(32).toString("base64url"), { algorithm: 2 });
 
+  if (data.user.email !== DEMO_EMAIL)
+    throw new Error("The synthetic dataset must use the demo account.");
+
   await db.$transaction(
     async (tx) => {
+      // Second guard, on the data itself: a demo database only ever holds the demo account.
+      // Anything else means this URL reaches a real ledger, so nothing is wiped.
+      const others = await tx.user.count({ where: { email: { not: DEMO_EMAIL } } });
+      if (others > 0) {
+        throw new Error(
+          "Refusing to seed: this database holds accounts other than the demo account.",
+        );
+      }
       await tx.$executeRawUnsafe(
         'TRUNCATE "audit_event", "forecast_run", "recurring_item", "transaction_split", "transaction", "import_batch", "categorisation_rule", "budget", "category", "account", "session", "login_throttle", "user" CASCADE',
       );
