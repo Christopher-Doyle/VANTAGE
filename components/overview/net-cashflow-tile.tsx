@@ -33,7 +33,9 @@ export function NetCashflowTile({
           <h2 className="tile__title" id="net-title">
             Net cash flow, {formatYearMonth(month)}
           </h2>
-          <p className="tile__description">Money in minus money out, transfers left out</p>
+          <p className="tile__description">
+            Money in minus money out. Refunds reduce money out; transfers are left out.
+          </p>
         </div>
       </header>
       <HeroFigure minor={savingsMinor} currency={currency} signed className="net-tile__figure" />

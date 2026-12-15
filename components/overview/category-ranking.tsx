@@ -36,6 +36,9 @@ export function CategoryRanking({
   const rest = spending.slice(RANKED_CATEGORIES);
   const other = rest.reduce((sum, r) => sum + r.amount, 0n);
   const total = spending.reduce((sum, r) => sum + r.amount, 0n);
+  // Categories whose refunds outweigh their spending this month. Refunds reduce money out
+  // (docs/accounting-rules.md), so they are shown here to keep this total equal to it.
+  const refunds = rows.reduce((sum, r) => (r.totalMinor > 0n ? sum + r.totalMinor : sum), 0n);
   const largest = top[0]?.amount ?? 0n;
   const share = (amount: bigint) =>
     largest === 0n ? 0 : Number(divideRounded(amount * 1000n, largest)) / 10;
@@ -96,11 +99,29 @@ export function CategoryRanking({
             )}
           </tbody>
           <tfoot>
+            {refunds > 0n && (
+              <>
+                <tr className="ranking__subtotal">
+                  <th scope="row">Spending</th>
+                  <td aria-hidden="true" />
+                  <td className="ranking__amount">
+                    <Money minor={total} currency={currency} />
+                  </td>
+                </tr>
+                <tr className="ranking__subtotal">
+                  <th scope="row">Refunds received</th>
+                  <td aria-hidden="true" />
+                  <td className="ranking__amount">
+                    <Money minor={-refunds} currency={currency} signed />
+                  </td>
+                </tr>
+              </>
+            )}
             <tr>
-              <th scope="row">Total spending</th>
+              <th scope="row">{refunds > 0n ? "Money out, after refunds" : "Total spending"}</th>
               <td aria-hidden="true" />
               <td className="ranking__amount">
-                <Money minor={total} currency={currency} />
+                <Money minor={total - refunds} currency={currency} />
               </td>
             </tr>
           </tfoot>

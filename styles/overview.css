@@ -185,8 +185,18 @@
 .ranking tfoot th,
 .ranking tfoot td {
   padding-top: var(--space-1-5);
-  border-top: 1px solid var(--border);
   font-weight: 600;
+}
+
+.ranking tfoot tr:first-child > *,
+.ranking__subtotal + tr:not(.ranking__subtotal) > * {
+  border-top: 1px solid var(--border);
+}
+
+.ranking tfoot .ranking__subtotal > * {
+  padding-block: 4px;
+  color: var(--fg-muted);
+  font-weight: 400;
 }
 
 /* ---------- Budget meters ---------- */
