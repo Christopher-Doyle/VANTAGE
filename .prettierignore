@@ -9,3 +9,5 @@ package-lock.json
 fixtures/csv
 docs/sbom.json
 prisma/migrations/**/*.sql
+.local
+tsconfig.tsbuildinfo

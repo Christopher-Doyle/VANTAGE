@@ -18,7 +18,6 @@
 
 VANTAGE is a privacy-conscious personal finance dashboard that turns imported transactions into useful answers: where money went, whether a budget is on track, and how recurring spending may affect future cash flow. It is designed for **transparent financial analytics**, not investment advice or automatic bank transfers.
 
-
 ---
 
 ## Project status
@@ -33,19 +32,18 @@ VANTAGE is a privacy-conscious personal finance dashboard that turns imported tr
 - **Honest engineering:** reproducible demos and tests; no fabricated measurements or feature-complete badges.
 - **Accessible interfaces:** responsive layouts, keyboard navigation, legible contrast and helpful empty states.
 
-
 ## Planned capabilities
 
-| Capability | Intended behaviour |
-| --- | --- |
-| Transaction import | Preview, validate and import CSV statements |
-| Deduplication | Detect repeat files and repeated transaction records |
-| Categories | Assign categories manually or with explainable matching rules |
-| Budgets | Define monthly limits and track category progress |
-| Analytics | Spending trends, cash flow, income versus expenses and top categories |
-| Goals | Set savings targets and show progress over time |
-| Forecasts | Estimate future balance using clearly stated assumptions |
-| Privacy tools | Export and delete account data, with visible data-retention controls |
+| Capability         | Intended behaviour                                                    |
+| ------------------ | --------------------------------------------------------------------- |
+| Transaction import | Preview, validate and import CSV statements                           |
+| Deduplication      | Detect repeat files and repeated transaction records                  |
+| Categories         | Assign categories manually or with explainable matching rules         |
+| Budgets            | Define monthly limits and track category progress                     |
+| Analytics          | Spending trends, cash flow, income versus expenses and top categories |
+| Goals              | Set savings targets and show progress over time                       |
+| Forecasts          | Estimate future balance using clearly stated assumptions              |
+| Privacy tools      | Export and delete account data, with visible data-retention controls  |
 
 ## Architecture
 
@@ -77,14 +75,14 @@ flowchart LR
 
 ### Proposed technology stack
 
-| Layer | Proposed choice | Rationale |
-| --- | --- | --- |
-| Application | Next.js + React + TypeScript | Unified frontend and backend development |
-| Database | PostgreSQL with migrations | Durable financial records and relational constraints |
-| ORM | Prisma or Drizzle (choose after evaluation) | Typed persistence and migrations |
-| Auth | Secure session-based authentication | User isolation and safe login flows |
-| Charts | Open-source React charting library | Accessible data visualisation |
-| Testing | Vitest, Playwright and database tests | Currency math, imports and UI correctness |
+| Layer       | Proposed choice                             | Rationale                                            |
+| ----------- | ------------------------------------------- | ---------------------------------------------------- |
+| Application | Next.js + React + TypeScript                | Unified frontend and backend development             |
+| Database    | PostgreSQL with migrations                  | Durable financial records and relational constraints |
+| ORM         | Prisma or Drizzle (choose after evaluation) | Typed persistence and migrations                     |
+| Auth        | Secure session-based authentication         | User isolation and safe login flows                  |
+| Charts      | Open-source React charting library          | Accessible data visualisation                        |
+| Testing     | Vitest, Playwright and database tests       | Currency math, imports and UI correctness            |
 
 ## Data model and API contract
 
@@ -151,17 +149,16 @@ vantage/
 - A user can correct categories and see calculations update consistently.
 - Forecasts state their assumptions and do not imply guaranteed outcomes.
 
-
 ## Engineering standards
 
-| Area | Standard |
-| --- | --- |
-| Version control | Small, descriptive commits to `main` during solo development |
-| Quality | Linting, formatting, type checks, unit tests and integration tests |
-| Documentation | Architecture decisions, API examples, threat model and setup instructions |
-| Security | No credentials in Git; dependency review; input validation; least-privilege defaults |
-| Demos | Clearly labelled synthetic/fixture data where used; no misleading production claims |
-| Budget | R0 target for tools and service subscriptions; cloud deployment is optional |
+| Area            | Standard                                                                             |
+| --------------- | ------------------------------------------------------------------------------------ |
+| Version control | Small, descriptive commits to `main` during solo development                         |
+| Quality         | Linting, formatting, type checks, unit tests and integration tests                   |
+| Documentation   | Architecture decisions, API examples, threat model and setup instructions            |
+| Security        | No credentials in Git; dependency review; input validation; least-privilege defaults |
+| Demos           | Clearly labelled synthetic/fixture data where used; no misleading production claims  |
+| Budget          | R0 target for tools and service subscriptions; cloud deployment is optional          |
 
 ## Roadmap
 
