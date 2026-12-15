@@ -108,7 +108,7 @@ export function FileStep({
           </span>
           <span className="dropzone__meta" id={`${inputId}-hint`}>
             {file
-              ? `${formatSize(file.size)}. Read by VANTAGE on this computer; the file itself is not kept.`
+              ? `${formatSize(file.size)}. Read by Vantage on this computer; the file itself is not kept.`
               : "A CSV exported from your bank, up to 10 MB. It is read on this computer and not kept."}
           </span>
         </label>

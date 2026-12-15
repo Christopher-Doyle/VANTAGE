@@ -101,7 +101,7 @@ export function ReviewStep({
                     <p className="review-item__text">{row.description}</p>
                   </div>
                   <div>
-                    <h4>Already in VANTAGE</h4>
+                    <h4>Already in Vantage</h4>
                     {existing.length === 0 ? (
                       <p className="muted">Nothing stored yet; the repeat is inside this file.</p>
                     ) : (

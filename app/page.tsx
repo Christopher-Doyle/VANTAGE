@@ -5,7 +5,7 @@ import { Brand } from "@/components/shell/brand";
 import { LedgerSpecimen } from "@/components/landing/ledger-specimen";
 
 export const metadata: Metadata = {
-  title: { absolute: "VANTAGE — private cash-flow ledger" },
+  title: { absolute: "Vantage: a private cash-flow ledger" },
 };
 
 const PROMISES = [
@@ -17,7 +17,7 @@ const PROMISES = [
   {
     icon: KeyRound,
     title: "No bank logins, ever",
-    body: "You import CSV files you downloaded yourself. VANTAGE never asks for or stores banking credentials.",
+    body: "You import CSV files you downloaded yourself. Vantage never asks for or stores banking credentials.",
   },
   {
     icon: WifiOff,
@@ -49,7 +49,7 @@ export default function Landing() {
             See where your money went, and where it is heading.
           </h1>
           <p className="landing__lede">
-            VANTAGE turns the CSV statements you already download into a clean ledger, honest
+            Vantage turns the CSV statements you already download into a clean ledger, honest
             budgets and a 90-day cash-flow projection that shows every assumption behind it.
           </p>
           <div className="cluster landing__actions">
@@ -81,7 +81,7 @@ export default function Landing() {
           ))}
         </ul>
         <p className="landing__disclaimer">
-          VANTAGE is a personal record-keeping tool. Projections are arithmetic on your own history,
+          Vantage is a personal record-keeping tool. Projections are arithmetic on your own history,
           not predictions, and nothing here is financial advice.
         </p>
       </section>

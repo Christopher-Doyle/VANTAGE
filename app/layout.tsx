@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import { parseTheme, THEME_COOKIE } from "@/lib/ui/theme";
 
 export const metadata: Metadata = {
-  title: { default: "VANTAGE", template: "%s · VANTAGE" },
+  title: { default: "Vantage", template: "%s | Vantage" },
   description: "Privacy-first personal finance dashboard with explainable cash-flow forecasts.",
   robots: { index: false, follow: false },
 };
