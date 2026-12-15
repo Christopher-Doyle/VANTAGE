@@ -21,6 +21,7 @@ import { useToast } from "@/components/ui/toast";
 import { api, ApiRequestError } from "@/lib/client/api";
 import { addMonths, formatYearMonth } from "@/lib/domain/dates";
 import { BudgetDialog } from "./budget-dialog";
+import { NoValue } from "@/components/ui/no-value";
 import type { BudgetLineJson, BudgetOverviewJson, EvaluationJson } from "./types";
 
 const STATUS = {
@@ -254,7 +255,7 @@ export function BudgetsView({
                     )}
                   </>
                 ) : (
-                  <span className="muted">None</span>
+                  <NoValue />
                 ),
             },
             {
@@ -262,7 +263,7 @@ export function BudgetsView({
               header: `Left (${currency})`,
               align: "end",
               cell: (l) => {
-                if (!l.budget) return <span className="muted">None</span>;
+                if (!l.budget) return <NoValue />;
                 const left = BigInt(l.budget.evaluation.remainingMinor);
                 return left < 0n ? (
                   <span className="budgets__over">

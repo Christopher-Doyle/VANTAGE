@@ -2,6 +2,7 @@ import { TriangleAlert } from "lucide-react";
 import { DataTable } from "@/components/ui/data-table";
 import { Money } from "@/components/ui/money";
 import { formatIsoDate, formatYearMonth, isYearMonth } from "@/lib/domain/dates";
+import { NoValue } from "@/components/ui/no-value";
 import type { AssumptionJson, ForecastWarningJson, ObservationJson } from "./types";
 
 const SOURCE_LABEL: Record<AssumptionJson["source"], string> = {
@@ -96,7 +97,7 @@ export function AssumptionsPanel({
             align: "end",
             cell: (o) =>
               BigInt(o.recurringMinor) === 0n ? (
-                <span className="muted">None</span>
+                <NoValue />
               ) : (
                 <Money minor={BigInt(o.recurringMinor)} currency={currency} signed />
               ),
