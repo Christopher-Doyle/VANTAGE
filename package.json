@@ -1,6 +1,6 @@
 {
   "name": "vantage",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Privacy-first personal finance dashboard with explainable cash-flow forecasts.",
   "license": "MIT",
