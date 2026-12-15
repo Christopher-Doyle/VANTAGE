@@ -724,12 +724,14 @@ input[type="radio"] {
   background: var(--surface-2);
 }
 
+/* On tablets, quarter tiles pair up and everything wider takes the full row, so a
+   7 + 5 row never leaves half a row empty. */
 @media (max-width: 1100px) {
-  .tile[data-span="3"],
-  .tile[data-span="4"],
-  .tile[data-span="5"] {
+  .tile[data-span="3"] {
     --tile-span: 6;
   }
+  .tile[data-span="4"],
+  .tile[data-span="5"],
   .tile[data-span="7"],
   .tile[data-span="8"] {
     --tile-span: 12;
