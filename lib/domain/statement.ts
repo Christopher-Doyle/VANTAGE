@@ -4,7 +4,7 @@
  * input length, never by user-influenced regular expressions.
  */
 import { z } from "zod";
-import { cleanDescription } from "./fingerprint";
+import { cleanDescription } from "./text";
 import { isIsoDate, type IsoDate } from "./dates";
 import type { Minor } from "./money";
 

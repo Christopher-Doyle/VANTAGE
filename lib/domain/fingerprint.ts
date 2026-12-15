@@ -2,19 +2,7 @@ import { createHash } from "node:crypto";
 import type { IsoDate } from "./dates";
 import type { Minor } from "./money";
 
-/**
- * Normalises a bank description for duplicate detection: Unicode NFKC, upper case,
- * punctuation folded to spaces, whitespace collapsed. Digits are kept, because they
- * often distinguish genuinely different transactions.
- */
-export function cleanDescription(raw: string): string {
-  return raw
-    .normalize("NFKC")
-    .toUpperCase()
-    .replace(/[^\p{L}\p{N}&]+/gu, " ")
-    .trim()
-    .slice(0, 500);
-}
+export { cleanDescription } from "./text";
 
 export type FingerprintInput = {
   accountId: string;

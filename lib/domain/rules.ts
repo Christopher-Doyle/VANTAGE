@@ -7,7 +7,7 @@
  * user-supplied regular expressions, so a rule cannot trigger catastrophic backtracking.
  */
 import { z } from "zod";
-import { cleanDescription } from "./fingerprint";
+import { cleanDescription } from "./text";
 import { absMinor, type Minor } from "./money";
 
 export const MATCH_OPERATORS = ["contains", "starts_with", "equals"] as const;
