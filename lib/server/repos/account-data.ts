@@ -4,8 +4,8 @@ import { toCsv } from "@/lib/domain/csv";
 import { toIsoDate } from "@/lib/domain/dates";
 import { toDecimalString } from "@/lib/domain/money";
 import { audit } from "../audit";
-import { verifyPassword } from "../auth/credentials";
-import { checkThrottle, clearFailures, recordFailure, throttleKeys } from "../auth/throttle";
+import { normalisePassword, verifyPassword } from "../auth/credentials";
+import { attemptSucceeded, beginAttempt, throttleKeys } from "../auth/throttle";
 import type { Db } from "../db";
 import { ApiError, errors, jsonSafe } from "../http";
 
@@ -288,7 +288,8 @@ export const CONFIRMATION_PHRASE = "delete my data";
 export const deleteAccountSchema = z
   .object({
     confirmation: z.string().max(100),
-    password: z.string().min(1, "Enter your password").max(1_024),
+    // Normalised exactly as at setup and sign-in, so the same password always matches.
+    password: z.string().min(1, "Enter your password").max(1_024).transform(normalisePassword),
   })
   .strict();
 
@@ -313,19 +314,24 @@ export async function deleteAllData(args: {
   }
   const user = await db.user.findUniqueOrThrow({ where: { id: userId } });
   const [emailKey, globalKey] = throttleKeys(user.email) as [string, string];
-  const wait = await checkThrottle(db, [emailKey, globalKey]);
+  const wait = await beginAttempt(db, [emailKey, globalKey], globalKey);
   if (wait > 0) throw errors.rateLimited(wait);
   if (!(await verifyPassword(user.passwordHash, body.password))) {
-    await recordFailure(db, [emailKey, globalKey], globalKey);
     throw new ApiError(401, "invalid_password", "That password is not correct.", [
       { path: "password", message: "That password is not correct" },
     ]);
   }
 
+  await attemptSucceeded(db, [emailKey, globalKey]);
   const counts = await dataCounts(db, userId);
   await db.$transaction(
     async (tx) => {
-      await tx.auditEvent.deleteMany({ where: { userId } });
+      // The owner's activity, plus the anonymous failed sign-in records and throttle
+      // counts that relate to this single-owner install. Earlier deletion records stay.
+      await tx.auditEvent.deleteMany({
+        where: { OR: [{ userId }, { userId: null, action: { not: "owner.deleted" } }] },
+      });
+      await tx.loginThrottle.deleteMany({});
       // Accounts, transactions, splits, imports, budgets, rules, categories, recurring
       // items, saved forecasts and sessions all cascade from the user row.
       await tx.user.delete({ where: { id: userId } });
@@ -338,6 +344,5 @@ export async function deleteAllData(args: {
     },
     { timeout: 60_000 },
   );
-  await clearFailures(db, emailKey);
   return counts;
 }
