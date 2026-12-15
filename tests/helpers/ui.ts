@@ -31,6 +31,16 @@ export async function tabTo(page: Page, name: string | RegExp) {
 }
 
 export async function expectNoSeriousA11yViolations(page: Page) {
+  // Scan the settled screen: a drawer or dialog fading in is briefly translucent, and axe
+  // would measure contrast mid-fade on a slow machine. Endless animations are not awaited.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
+  );
   const results = await new AxeBuilder({ page }).analyze();
   const serious = results.violations.filter(
     (v) => v.impact === "serious" || v.impact === "critical",
