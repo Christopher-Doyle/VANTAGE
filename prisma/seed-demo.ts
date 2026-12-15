@@ -50,7 +50,12 @@ async function main() {
         data: { id: data.user.id, email: data.user.email, passwordHash: unusableHash },
       });
       await tx.account.createMany({
-        data: data.accounts.map((a) => ({ ...a, userId: data.user.id })),
+        // Distinct creation times keep the everyday account first in every list.
+        data: data.accounts.map((a, index) => ({
+          ...a,
+          userId: data.user.id,
+          createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, index)),
+        })),
       });
       await tx.category.createMany({
         data: data.categories.map((c) => ({ ...c, userId: data.user.id })),
