@@ -4,7 +4,7 @@ const BASE_URL = "http://127.0.0.1:4311";
 
 export default defineConfig({
   testDir: "tests",
-  testMatch: ["integration/**/*.spec.ts", "e2e/**/*.spec.ts"],
+  testMatch: ["integration/**/*.spec.ts", "e2e/**/*.spec.ts", "benchmark/**/*.spec.ts"],
   fullyParallel: false,
   workers: 1, // tests share one test database and run in a defined order
   forbidOnly: Boolean(process.env.CI),
@@ -25,6 +25,10 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
       dependencies: ["integration"],
     },
+    // Opt-in local benchmark: only defined when BENCHMARK=1 (npm run benchmark).
+    ...(process.env.BENCHMARK === "1"
+      ? [{ name: "benchmark", testMatch: "benchmark/**/*.spec.ts" }]
+      : []),
   ],
   webServer: {
     command: "node scripts/test-server.mjs",
