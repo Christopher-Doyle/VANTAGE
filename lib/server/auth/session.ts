@@ -114,7 +114,15 @@ export async function endSession(session: SessionContext): Promise<void> {
   jar.delete(session.isDemo ? DEMO_COOKIE : OWNER_COOKIE);
 }
 
-/** Removes expired sessions; called opportunistically on sign-in. */
+/** Removes expired and idle sessions; called on sign-in and on each demo entry. */
 export async function purgeExpiredSessions(db: Db): Promise<void> {
-  await db.session.deleteMany({ where: { expiresAt: { lt: new Date() } } });
+  const now = Date.now();
+  await db.session.deleteMany({
+    where: {
+      OR: [
+        { expiresAt: { lt: new Date(now) } },
+        { lastSeenAt: { lt: new Date(now - IDLE_TTL_MS) } },
+      ],
+    },
+  });
 }
