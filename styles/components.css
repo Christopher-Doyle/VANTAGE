@@ -571,6 +571,9 @@ input[type="radio"] {
   white-space: nowrap;
 }
 
+/* The sign sits with the currency symbol, set in the UI face: the display face has no
+   minus glyph of its own. */
+.hero-figure__sign,
 .hero-figure__symbol {
   margin-right: 0.12em;
   color: var(--fg-muted);
@@ -582,7 +585,8 @@ input[type="radio"] {
 }
 
 .hero-figure__sign {
-  margin-right: 0.04em;
+  margin-right: 0.02em;
+  color: inherit;
 }
 
 .hero-figure__fraction {
