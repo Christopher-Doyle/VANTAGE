@@ -23,7 +23,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "env:init": "node scripts/env-init.mjs"
+    "env:init": "node scripts/env-init.mjs",
+    "test:unit": "vitest run tests/unit tests/property"
   },
   "dependencies": {
     "next": "^16.5.1",
@@ -38,7 +39,9 @@
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.5.1",
     "eslint-config-prettier": "^10.2.0",
+    "fast-check": "^4.11.0",
     "prettier": "^3.10.3",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
   }
 }
