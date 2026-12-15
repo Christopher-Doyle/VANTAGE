@@ -1,0 +1,5 @@
+Transaction Date,Description,Reference,Debit,Credit,Balance
+2026/11/02,"Card purchase, Baobab Grocer",REF-1001,412.30,,8587.70
+2026/11/02,"Card purchase, Baobab Grocer",REF-1002,412.30,,8175.40
+2026/11/25,Salary Kestrel Logistics,REF-1003,,34500.00,42675.40
+2026/11/27,"Transfer to ""Savings pocket""",REF-1004,2000.00,,40675.40
