@@ -18,9 +18,11 @@ The demo is meant to be safe to publish, which means many strangers may use it a
   `GET /demo`; there is no sign-up and no password.
 - **Read-mostly.** Because the demo data is shared, any saved change would be visible to the
   next visitor and could be used to publish arbitrary text. Endpoints that persist changes
-  (import commit, recategorise and split, rules, budgets, export and deletion) are marked
+  (import commit, recategorise and split, rules, budgets, recurring items, saved forecasts and account deletion) are marked
   owner-only and return 403 for a demo session. Endpoints that compute without saving, such
-  as the import preview and forecast scenarios, stay open.
+  as the import preview and forecast scenarios, stay open. Export is a read of the
+  session’s own data, so the demo exports its synthetic data and never touches the owner
+  database (amended 2026-12-15, when export was built).
 - **Designed, not hidden.** Demo screens keep their controls where they help a visitor
   understand the product (the split drawer, the import preview) and show a notice that
   saving is turned off; controls that only edit settings are replaced by a read-only view.
