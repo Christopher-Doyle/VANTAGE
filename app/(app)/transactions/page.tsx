@@ -37,6 +37,7 @@ export default async function TransactionsPage({
         month={month}
         categories={categories}
         initial={jsonSafe(page) as PageJson}
+        readOnly={session.isDemo}
       />
     </>
   );

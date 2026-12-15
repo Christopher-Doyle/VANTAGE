@@ -204,12 +204,26 @@ test.describe("owner separation (VA-N02)", () => {
       headers: { "x-csrf-token": demo.csrf, "if-match": '"v3"' },
       data: { categoryId: null },
     });
-    expect(write.status()).toBe(404);
+    expect(write.status()).toBe(403);
     const [owned] = await demoQuery<{ n: string }>(
       `SELECT count(*)::text AS n FROM "transaction" WHERE id = $1`,
       [hardware.id],
     );
     expect(owned!.n).toBe("0");
+  });
+
+  test("the shared demo cannot change even its own synthetic transactions", async () => {
+    const demo = await demoClient();
+    const [row] = await demoQuery<{ id: string; version: number }>(
+      `SELECT id, version FROM "transaction" LIMIT 1`,
+    );
+    const write = await demo.api.patch(`/api/transactions/${row!.id}`, {
+      headers: { "x-csrf-token": demo.csrf, "if-match": `"v${row!.version}"` },
+      data: { categoryId: null },
+    });
+    expect(write.status()).toBe(403);
+    const read = await demo.api.get(`/api/transactions/${row!.id}`);
+    expect(read.status()).toBe(200);
   });
 
   test("signed-out requests are refused", async ({ request }) => {

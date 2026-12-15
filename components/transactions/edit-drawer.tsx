@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, Trash2 } from "lucide-react";
+import { Lock, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/drawer";
@@ -40,12 +40,15 @@ export function EditDrawer({
   transaction,
   categories,
   currency,
+  readOnly = false,
   onClose,
   onSaved,
 }: {
   transaction: TransactionJson;
   categories: CategoryOption[];
   currency: string;
+  /** The synthetic demo is shared by every visitor, so it cannot save changes. */
+  readOnly?: boolean;
   onClose: () => void;
   onSaved: (updated: TransactionJson) => void;
 }) {
@@ -152,7 +155,12 @@ export function EditDrawer({
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="primary" onClick={save} loading={saving} disabled={!canSave || conflict}>
+          <Button
+            variant="primary"
+            onClick={save}
+            loading={saving}
+            disabled={readOnly || !canSave || conflict}
+          >
             Save
           </Button>
         </>
@@ -164,6 +172,14 @@ export function EditDrawer({
           <p className="edit-summary__description">{current.description}</p>
           <p className="muted">{formatIsoDate(current.postedDate)}</p>
         </div>
+
+        {readOnly && (
+          <p className="notice" data-tone="warning" role="status">
+            <Lock size={18} strokeWidth={1.75} aria-hidden="true" />
+            Saving is turned off in the synthetic demo. You can still try categories and splits
+            here.
+          </p>
+        )}
 
         {error && (
           <div className="notice" data-tone="danger" role="alert">

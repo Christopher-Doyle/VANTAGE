@@ -29,11 +29,13 @@ export function TransactionsView({
   month,
   categories,
   initial,
+  readOnly,
 }: {
   account: { id: string; label: string; currency: string };
   month: string;
   categories: CategoryOption[];
   initial: PageJson;
+  readOnly: boolean;
 }) {
   const toast = useToast();
   const [items, setItems] = useState(initial.items);
@@ -260,6 +262,7 @@ export function TransactionsView({
           transaction={editing}
           categories={categories}
           currency={account.currency}
+          readOnly={readOnly}
           onClose={() => setEditing(null)}
           onSaved={(updated) => {
             setItems((current) => current.map((t) => (t.id === updated.id ? updated : t)));
