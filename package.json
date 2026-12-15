@@ -30,7 +30,8 @@
     "db:down": "docker compose stop db",
     "db:migrate": "node scripts/db-migrate.mjs owner",
     "db:migrate:all": "node scripts/db-migrate.mjs all",
-    "db:generate": "prisma generate"
+    "db:generate": "prisma generate",
+    "db:seed:demo": "tsx prisma/seed-demo.ts"
   },
   "dependencies": {
     "@fontsource-variable/fraunces": "^5.3.2",
