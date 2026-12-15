@@ -1,0 +1,42 @@
+# dependencies
+node_modules/
+
+# build output
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+next-env.d.ts
+
+# generated clients
+generated/
+
+# environment and secrets (only .env.example is tracked)
+.env
+.env.*
+!.env.example
+
+# local data (DATA_DIR) and real statements
+data/
+*.local.csv
+uploads/
+
+# test artefacts
+coverage/
+test-results/
+playwright-report/
+blob-report/
+.vitest/
+artifacts/
+
+# logs
+*.log
+npm-debug.log*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
