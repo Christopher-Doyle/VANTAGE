@@ -199,74 +199,50 @@ export function TransactionsView({
         </EmptyState>
       ) : (
         <div className="loading-region" aria-busy={loading || undefined}>
-          {items.length > 0 && (
-            <ul className="ledger-list" aria-label={`${account.label}, ${monthLabel}`}>
-              {items.map((t) => (
-                <li key={t.id} className="ledger-item">
-                  <p className="ledger-item__description">{t.description}</p>
-                  <Money
-                    className="ledger-item__amount"
-                    minor={BigInt(t.amountMinor)}
-                    currency={account.currency}
-                    tone
-                    signed
-                  />
-                  <p className="ledger-item__meta">
-                    <time dateTime={t.postedDate}>{formatIsoDate(t.postedDate)}</time>
-                    {categoryCell(t)}
+          <DataTable<TransactionJson>
+            caption={`${account.label}, ${monthLabel}`}
+            rows={items}
+            rowKey={(t) => t.id}
+            empty="No transactions match these filters."
+            columns={[
+              {
+                key: "date",
+                header: "Date",
+                cell: (t) => <time dateTime={t.postedDate}>{formatIsoDate(t.postedDate)}</time>,
+              },
+              {
+                key: "description",
+                header: "Description",
+                rowHeader: true,
+                className: "cell-wrap",
+                cell: (t) => (
+                  <span className="ledger__description">
+                    {t.description}
                     {t.categorisedBy === "rule" && <Badge tone="neutral">By rule</Badge>}
-                  </p>
-                  <span className="ledger-item__edit">{editButton(t)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="ledger-table" data-empty={items.length === 0 || undefined}>
-            <DataTable<TransactionJson>
-              caption={`${account.label}, ${monthLabel}`}
-              rows={items}
-              rowKey={(t) => t.id}
-              empty="No transactions match these filters."
-              columns={[
-                {
-                  key: "date",
-                  header: "Date",
-                  cell: (t) => <time dateTime={t.postedDate}>{formatIsoDate(t.postedDate)}</time>,
-                },
-                {
-                  key: "description",
-                  header: "Description",
-                  rowHeader: true,
-                  className: "cell-wrap",
-                  cell: (t) => (
-                    <span className="ledger__description">
-                      {t.description}
-                      {t.categorisedBy === "rule" && <Badge tone="neutral">By rule</Badge>}
-                    </span>
-                  ),
-                },
-                {
-                  key: "category",
-                  header: "Category",
-                  cell: categoryCell,
-                },
-                {
-                  key: "amount",
-                  header: `Amount (${account.currency})`,
-                  align: "end",
-                  cell: (t) => (
-                    <Money minor={BigInt(t.amountMinor)} currency={account.currency} tone signed />
-                  ),
-                },
-                {
-                  key: "edit",
-                  header: <span className="visually-hidden">Actions</span>,
-                  align: "end",
-                  cell: editButton,
-                },
-              ]}
-            />
-          </div>
+                  </span>
+                ),
+              },
+              {
+                key: "category",
+                header: "Category",
+                cell: categoryCell,
+              },
+              {
+                key: "amount",
+                header: `Amount (${account.currency})`,
+                align: "end",
+                cell: (t) => (
+                  <Money minor={BigInt(t.amountMinor)} currency={account.currency} tone signed />
+                ),
+              },
+              {
+                key: "edit",
+                header: <span className="visually-hidden">Actions</span>,
+                align: "end",
+                cell: editButton,
+              },
+            ]}
+          />
         </div>
       )}
 

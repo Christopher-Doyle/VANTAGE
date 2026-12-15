@@ -206,55 +206,11 @@
   }
 }
 
-/* ---------- Ledger on narrow screens: one card per transaction ---------- */
-
-.ledger-list {
-  display: none;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+/* On phones the table keeps every column and scrolls sideways; dates stay on one line. */
+.ledger .data-table td:first-child {
+  white-space: nowrap;
 }
 
-@media (max-width: 640px) {
-  /* The table stays when empty so its "no matches" row is still shown. */
-  .ledger-table:not([data-empty]) {
-    display: none;
-  }
-  .ledger-list {
-    display: grid;
-  }
-}
-
-.ledger-item {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space-0-5) var(--space-2);
-  padding: var(--space-1-5) 0;
-  border-bottom: 1px solid var(--border);
-}
-
-.ledger-item__description {
-  margin: 0;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.ledger-item__amount {
-  justify-self: end;
-  font-weight: 600;
-}
-
-.ledger-item__meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-0-5) var(--space-1-5);
-  margin: 0;
-  color: var(--fg-muted);
-  font-size: var(--text-sm);
-}
-
-.ledger-item__edit {
-  align-self: center;
-  justify-self: end;
+.ledger .data-table td.cell-wrap {
+  min-width: 14rem;
 }

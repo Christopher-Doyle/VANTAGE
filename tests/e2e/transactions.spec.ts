@@ -55,7 +55,8 @@ test("splits a R100 expense into R60 and R40 with the keyboard (acceptance)", as
   await page.keyboard.press("Enter");
 
   await expect(drawer).toBeHidden();
-  await expect(page.getByText("Split saved")).toBeVisible();
+  // The toast text also appears in a screen-reader announcer, so take the visible copy.
+  await expect(page.getByText("Split saved").first()).toBeVisible();
   const row = page.getByRole("row", { name: /HARDWARE STORE TOOLS/ });
   await expect(row).toContainText("Split");
   await expect(row).toContainText("Groceries, Utilities");
@@ -94,13 +95,17 @@ test("shows a conflict instead of overwriting a newer edit", async ({ page }) =>
   );
 });
 
-test("filters the ledger and keeps the table usable on a phone", async ({ page }) => {
+test("filters the ledger and keeps every column on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
   await page.goto("/transactions?month=2026-11");
   await page.getByRole("radio", { name: "Money in" }).check();
-  const list = page.getByRole("list", { name: /November 2026/ });
-  await expect(list.getByRole("listitem")).toHaveCount(1);
-  await expect(list).toContainText("SALARY KESTREL LOGISTICS");
+  const table = page.getByRole("table", { name: /November 2026/ });
+  await expect(table.getByRole("rowheader")).toHaveCount(1);
+  await expect(table.getByRole("rowheader")).toHaveText("SALARY KESTREL LOGISTICS");
+  // Every column stays available; the region scrolls sideways instead of hiding data.
+  const region = page.getByRole("region", { name: /November 2026/ });
+  await expect(region).toHaveAttribute("tabindex", "0");
+  await expect(table.getByRole("columnheader", { name: "Amount (ZAR)" })).toBeAttached();
   await expectNoSeriousA11yViolations(page);
 });
