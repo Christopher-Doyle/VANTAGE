@@ -130,6 +130,51 @@ test.describe("first-run setup and sign-in (VA-F01)", () => {
     expect(statuses.slice(5)).toEqual([429, 429]);
     await api.dispose();
   });
+
+  test("parallel guesses cannot slip past the limit", async () => {
+    const api = await playwrightRequest.newContext({
+      baseURL: BASE_URL,
+      extraHTTPHeaders: { origin: BASE_URL },
+    });
+    const responses = await Promise.all(
+      Array.from({ length: 12 }, () =>
+        api.post("/api/auth/sign-in", {
+          data: { email: "parallel@vantage.test", password: "wrong password!" },
+        }),
+      ),
+    );
+    const statuses = responses.map((r) => r.status());
+    expect(statuses.filter((s) => s === 401).length).toBeLessThanOrEqual(5);
+    expect(statuses.filter((s) => s === 429).length).toBeGreaterThanOrEqual(7);
+    await api.dispose();
+  });
+});
+
+test.describe("host checks (DNS rebinding)", () => {
+  test("requests for an unknown host name are refused", async ({ request }) => {
+    for (const path of ["/health", "/api/auth/session", "/overview"]) {
+      const response = await request.get(path, {
+        headers: { host: "rebind.attacker.example:4311" },
+      });
+      expect(response.status(), path).toBe(421);
+    }
+    const setup = await request.post("/api/auth/setup", {
+      headers: {
+        host: "rebind.attacker.example:4311",
+        origin: "http://rebind.attacker.example:4311",
+      },
+      data: {
+        email: "x@y.test",
+        password: "long enough password",
+        accountLabel: "A",
+        currencyCode: "ZAR",
+      },
+    });
+    expect(setup.status()).toBe(421);
+    expect((await request.get("/health", { headers: { host: "localhost:4311" } })).status()).toBe(
+      200,
+    );
+  });
 });
 
 test.describe("session and CSRF protection", () => {
@@ -189,6 +234,30 @@ test.describe("demo session (VA-N02)", () => {
       ["demo@vantage.invalid"],
     );
     expect(owners).toHaveLength(0);
+    await api.dispose();
+  });
+
+  test("a link to the demo never signs the owner out without asking", async () => {
+    const { api } = await ownerClient();
+    const link = await api.get("/demo", { maxRedirects: 0 });
+    expect(link.status()).toBe(303);
+    expect(link.headers().location).toBe("/switch-to-demo");
+    expect((await (await api.get("/api/auth/session")).json()).isDemo).toBe(false);
+
+    const crossSite = await api.post("/demo", {
+      headers: { origin: "http://evil.test" },
+      maxRedirects: 0,
+    });
+    expect(crossSite.status()).toBe(403);
+    expect((await (await api.get("/api/auth/session")).json()).isDemo).toBe(false);
+
+    const sessionsBefore = await ownerQuery(`SELECT 1 FROM "session"`);
+    const confirmed = await api.post("/demo", { maxRedirects: 0 });
+    expect(confirmed.status()).toBe(303);
+    expect(confirmed.headers().location).toBe("/overview");
+    expect((await (await api.get("/api/auth/session")).json()).isDemo).toBe(true);
+    // The owner session was ended on the server, not just forgotten by the browser.
+    expect(await ownerQuery(`SELECT 1 FROM "session"`)).toHaveLength(sessionsBefore.length - 1);
     await api.dispose();
   });
 });
