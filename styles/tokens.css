@@ -59,6 +59,12 @@
   --shadow-2: 0 1px 0 oklch(100% 0 0 / 0.05) inset, 0 12px 32px -12px oklch(0% 0 0 / 0.55);
 
   --grain-opacity: 0.035;
+
+  /* Chart series, validated against this surface for colour-vision deficiency and
+     3:1 contrast. Never reused for status. */
+  --series-income: oklch(68% 0.12 245);
+  --series-spend: oklch(69% 0.13 65);
+  --chart-grid: oklch(95% 0.02 255 / 0.08);
 }
 
 [data-theme="light"] {
@@ -100,6 +106,10 @@
   --shadow-2: 0 1px 2px oklch(30% 0.04 262 / 0.05), 0 16px 36px -18px oklch(30% 0.05 262 / 0.22);
 
   --grain-opacity: 0.025;
+
+  --series-income: oklch(55% 0.14 250);
+  --series-spend: oklch(64% 0.14 60);
+  --chart-grid: oklch(30% 0.04 262 / 0.08);
 }
 
 :root {
