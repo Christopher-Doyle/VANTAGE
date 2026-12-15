@@ -1,0 +1,11 @@
+.next
+node_modules
+generated
+coverage
+playwright-report
+test-results
+artifacts
+package-lock.json
+fixtures/csv
+docs/sbom.json
+prisma/migrations/**/*.sql
