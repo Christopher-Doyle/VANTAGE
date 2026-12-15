@@ -1,0 +1,260 @@
+/* ---------- Transactions ledger ---------- */
+
+.ledger__filters {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.2fr) auto minmax(200px, 1fr);
+  align-items: end;
+  gap: var(--space-2);
+}
+
+@media (max-width: 1100px) {
+  .ledger__filters {
+    grid-template-columns: 1fr 1fr;
+  }
+  .ledger__search {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  .ledger__filters {
+    grid-template-columns: 1fr;
+  }
+}
+
+.input-with-icon {
+  position: relative;
+}
+
+.input-with-icon > svg {
+  position: absolute;
+  top: 50%;
+  left: var(--space-1-5);
+  translate: 0 -50%;
+  color: var(--fg-subtle);
+  pointer-events: none;
+}
+
+.input-with-icon > .input {
+  width: 100%;
+  padding-left: calc(var(--space-1-5) + 24px);
+}
+
+.ledger__description {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.ledger__split {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+}
+
+.category-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.category-chip__dot {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: var(--radius-pill);
+  background: var(--fg-subtle);
+}
+
+.category-chip[data-empty] {
+  color: var(--fg-muted);
+}
+
+.category-chip[data-empty] .category-chip__dot {
+  background: transparent;
+  border: 1.5px dashed var(--fg-subtle);
+}
+
+/* ---------- Categorise drawer ---------- */
+
+.edit-summary {
+  display: grid;
+  gap: var(--space-0-5);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--border);
+}
+
+.edit-summary__amount {
+  font-size: var(--text-2xl);
+}
+
+.edit-summary__description {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.edit-summary p {
+  margin: 0;
+}
+
+.split-meter {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-1-5) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-inner);
+  background: var(--surface-sunken);
+}
+
+.split-meter__bar {
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+.split-meter__bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width var(--duration-base) var(--ease-out);
+}
+
+.split-meter[data-state="balanced"] .split-meter__bar > span {
+  background: var(--success);
+}
+
+.split-meter[data-state="over"] .split-meter__bar > span {
+  background: var(--danger);
+}
+
+.split-meter__text {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.split-meter[data-state="balanced"] .split-meter__text {
+  color: var(--success-text);
+}
+
+.split-meter[data-state="over"] .split-meter__text {
+  color: var(--danger-text);
+}
+
+.split-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.split-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-1-5);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--border);
+}
+
+.split-row__title {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.split-row__note {
+  grid-column: 1 / 3;
+}
+
+.split-row__remove {
+  grid-row: 2;
+  grid-column: 3;
+  margin-bottom: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .split-meter__bar > span {
+    transition: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .split-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .split-row > .field:first-of-type {
+    grid-column: 1 / -1;
+  }
+  .split-row__note {
+    grid-column: 1 / -1;
+  }
+  .split-row__remove {
+    grid-row: 3;
+    grid-column: 2;
+  }
+}
+
+/* ---------- Ledger on narrow screens: one card per transaction ---------- */
+
+.ledger-list {
+  display: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (max-width: 640px) {
+  /* The table stays when empty so its "no matches" row is still shown. */
+  .ledger-table:not([data-empty]) {
+    display: none;
+  }
+  .ledger-list {
+    display: grid;
+  }
+}
+
+.ledger-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-0-5) var(--space-2);
+  padding: var(--space-1-5) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.ledger-item__description {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ledger-item__amount {
+  justify-self: end;
+  font-weight: 600;
+}
+
+.ledger-item__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-0-5) var(--space-1-5);
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.ledger-item__edit {
+  align-self: center;
+  justify-self: end;
+}
