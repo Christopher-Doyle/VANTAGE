@@ -332,8 +332,19 @@
   }
 }
 
+/* The demo badge must stay visible, so on phones it takes its own row under the controls. */
 @media (max-width: 520px) {
+  .topbar {
+    flex-wrap: wrap;
+    row-gap: var(--space-1);
+    padding-block: var(--space-1);
+  }
+  .topbar__actions {
+    display: contents;
+  }
   .topbar__actions .badge {
-    display: none;
+    order: 10;
+    justify-content: center;
+    width: 100%;
   }
 }
