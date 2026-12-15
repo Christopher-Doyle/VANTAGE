@@ -1,10 +1,25 @@
+import { execSync } from "node:child_process";
 import type { NextConfig } from "next";
+
+/** The commit being built, read once at build time (never by a running server). */
+function buildSha(): string {
+  const fromEnv = process.env.BUILD_SHA || process.env.GITHUB_SHA;
+  if (fromEnv) return fromEnv.slice(0, 12);
+  try {
+    return execSync("git rev-parse --short=12 HEAD", { stdio: ["ignore", "pipe", "ignore"] })
+      .toString()
+      .trim();
+  } catch {
+    return "unknown";
+  }
+}
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   // The test server builds into its own directory so it can run beside `npm run dev`.
   distDir: process.env.NEXT_DIST_DIR || ".next",
   poweredByHeader: false,
+  env: { BUILD_SHA: buildSha() },
   // Pin the workspace root so a lockfile in a parent folder is never picked up.
   turbopack: { root: process.cwd() },
   typedRoutes: true,
