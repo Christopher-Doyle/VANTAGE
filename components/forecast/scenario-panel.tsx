@@ -1,7 +1,7 @@
 "use client";
 
 import { Plus, RotateCcw, X } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useState, type CSSProperties } from "react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/field";
 import type { CategoryOption } from "@/components/transactions/types";
@@ -63,6 +63,8 @@ function PercentSlider({
         max={100}
         step={1}
         value={value}
+        // Where the thumb sits, 0 to 1: the fill runs from the centre (no change) to here.
+        style={{ "--frac": (value + 100) / 200 } as CSSProperties}
         aria-valuetext={`${label}: ${describe(value)}`}
         onChange={(event) => onChange(Number(event.target.value))}
       />
@@ -98,16 +100,16 @@ export function ScenarioPanel({
           </h2>
           <p className="tile__description">Shift money in or out and see the projection move</p>
         </div>
-        {!isEmptyScenario(scenario) && (
-          <Button
-            size="sm"
-            variant="ghost"
-            icon={<RotateCcw size={16} strokeWidth={1.75} aria-hidden="true" />}
-            onClick={() => onScenario(EMPTY_SCENARIO)}
-          >
-            Reset
-          </Button>
-        )}
+        {/* Always present, so the header keeps its shape when the first shift is made. */}
+        <Button
+          size="sm"
+          variant="ghost"
+          icon={<RotateCcw size={16} strokeWidth={1.75} aria-hidden="true" />}
+          disabled={isEmptyScenario(scenario)}
+          onClick={() => onScenario(EMPTY_SCENARIO)}
+        >
+          Reset
+        </Button>
       </header>
 
       <fieldset className="scenario__horizon">
