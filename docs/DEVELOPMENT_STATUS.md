@@ -1,6 +1,6 @@
 # Development status
 
-Last updated 2026-12-15. Current milestone: **M8, forecast**.
+Last updated 2026-12-15. Current milestone: **M9, export, deletion and privacy**.
 
 Status vocabulary: _implemented_ means code exists; _tested_ means automated tests
 pass; _verified_ means it was exercised end to end in the running app.
@@ -30,8 +30,8 @@ pass; _verified_ means it was exercised end to end in the running app.
 | M5  | CSV import                                 | done        |
 | M6  | Transactions and categorisation rules      | done        |
 | M7  | Budgets and overview                       | done        |
-| M8  | Forecast                                   | in progress |
-| M9  | Export, deletion, privacy                  | planned     |
+| M8  | Forecast                                   | done        |
+| M9  | Export, deletion, privacy                  | in progress |
 | M10 | End-to-end, accessibility, security review | planned     |
 | M11 | Documentation and release                  | planned     |
 
@@ -55,20 +55,24 @@ Verified end to end in the running app with demo data and in the automated brows
 - Budgets for every expense category: set, change, copy last month and remove, with
   carry-over of unspent money, warning at 80% and conflict recovery. The demo shows the
   same screens read-only.
+- The forecast: a 30, 60 or 90-day fan chart labelled as a projection, scenario sliders
+  for money in, all spending and single categories, every assumption with its source,
+  recurring items on their due dates, saved runs for the owner, and designed screens for
+  no history and under 30 days. The overview shows the next 30 days as a mini fan chart.
 
 ## Test results
 
 Last full run on 2026-12-15:
 
-| Suite                  | Command                    | Result                                                            |
-| ---------------------- | -------------------------- | ----------------------------------------------------------------- |
-| Unit and property      | `npm test`                 | 178 passed, 0 failed (23 files)                                   |
-| Integration (Postgres) | `npm run test:integration` | 58 passed, 0 failed (auth, import, transactions, rules, budgets)  |
-| End to end with axe    | `npm run test:e2e`         | 69 passed, 0 failed (the 58 integration tests plus 11 in-browser) |
+| Suite                  | Command                    | Result                                                                      |
+| ---------------------- | -------------------------- | --------------------------------------------------------------------------- |
+| Unit and property      | `npm test`                 | 181 passed, 0 failed (23 files)                                             |
+| Integration (Postgres) | `npm run test:integration` | 66 passed, 0 failed (auth, import, transactions, rules, budgets, forecasts) |
+| End to end with axe    | `npm run test:e2e`         | 81 passed, 0 failed (the 66 integration tests plus 15 in-browser)           |
 
 ## What remains
 
-The forecast screen and the overview forecast tile (M8), export, deletion and the privacy
+Export, deletion and the privacy
 page (M9), the full end-to-end and accessibility pass with the security review and
 benchmark (M10), and the release documentation (M11).
 
