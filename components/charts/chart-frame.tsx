@@ -5,6 +5,12 @@ import { useId, useState, type ReactNode } from "react";
 
 export type LegendItem = { label: string; color: string; pattern?: "dashed" | "band" };
 
+function removeFromTabOrder(node: HTMLDivElement | null) {
+  node?.querySelectorAll<HTMLElement>('[tabindex="0"]').forEach((el) => {
+    el.tabIndex = -1;
+  });
+}
+
 /**
  * Wraps every chart with its unit, an accessible legend, data provenance flags and a
  * data-table alternative. The table is the source of truth for assistive technology;
@@ -76,8 +82,11 @@ export function ChartFrame({
           <div className="chart-frame__plot" style={{ height }} aria-hidden="true">
             {chart}
           </div>
-          {/* Screen readers always get the table, even while the chart is shown. */}
-          <div className="visually-hidden">{table}</div>
+          {/* Screen readers always get the table, even while the chart is shown. Its
+              scroll region is taken out of the tab order: nothing invisible takes focus. */}
+          <div className="visually-hidden" ref={removeFromTabOrder}>
+            {table}
+          </div>
         </>
       ) : (
         <div className="chart-frame__table">{table}</div>

@@ -1031,3 +1031,9 @@ input[type="radio"] {
 .notice[data-tone="info"] svg {
   color: var(--accent-text);
 }
+
+/* The screen-reader copy of a chart's table is not a scroll area: it is never seen,
+   so it must not be a focus target or a scrollable region. */
+.visually-hidden .table-scroll {
+  overflow: visible;
+}
