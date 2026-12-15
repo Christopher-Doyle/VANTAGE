@@ -372,6 +372,9 @@
   .summary-strip > div:last-child:nth-child(odd) {
     grid-column: 1 / -1;
   }
+  .summary-strip dd {
+    font-size: var(--text-lg);
+  }
 }
 
 .summary-strip > div[data-tone="accent"] dd {
