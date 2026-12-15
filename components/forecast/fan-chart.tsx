@@ -18,6 +18,7 @@ import { Money } from "@/components/ui/money";
 import { formatDayMonth, formatIsoDate } from "@/lib/domain/dates";
 import { formatCompactMoney, formatMoney, maxBigInt, minBigInt } from "@/lib/domain/money";
 import { niceRange } from "@/lib/domain/scale";
+import { NoValue } from "@/components/ui/no-value";
 import type { ForecastPointJson } from "./types";
 
 type Point = {
@@ -105,18 +106,18 @@ export function FanChart({
     <ResponsiveContainer width="100%" height="100%">
       <ComposedChart
         data={points}
-        margin={{ top: 8, right: 24, bottom: 0, left: 4 }}
+        margin={{ top: 8, right: 24, bottom: 4, left: 4 }}
         accessibilityLayer={false}
       >
         <defs>
           <linearGradient id={gradientId} x1="0" x2="1" y1="0" y2="0">
             <stop
               offset="0%"
-              stopColor="color-mix(in oklch, var(--series-income) 55%, transparent)"
+              stopColor="color-mix(in oklch, var(--series-income) 42%, transparent)"
             />
             <stop
               offset="100%"
-              stopColor="color-mix(in oklch, var(--series-income) 22%, transparent)"
+              stopColor="color-mix(in oklch, var(--series-income) 30%, transparent)"
             />
           </linearGradient>
         </defs>
@@ -125,6 +126,7 @@ export function FanChart({
           dataKey="date"
           ticks={dateTicks(points, compact ? 3 : 5)}
           interval={0}
+          tickMargin={8}
           tickFormatter={(value: string) => formatDayMonth(value)}
           tickLine={false}
           axisLine={{ stroke: "var(--chart-grid)" }}
@@ -144,7 +146,9 @@ export function FanChart({
         <Area
           dataKey="band"
           type="linear"
-          stroke="none"
+          // Thin edges mark where the observed range ends, so the band never reads as a shadow.
+          stroke="color-mix(in oklch, var(--series-income) 55%, transparent)"
+          strokeWidth={1}
           fill={`url(#${gradientId})`}
           isAnimationActive={false}
           activeDot={false}
@@ -181,7 +185,7 @@ export function FanChart({
           header: "Date",
           rowHeader: true,
           cell: (p) =>
-            p.start ? `${formatIsoDate(p.date)} (today’s balance)` : formatIsoDate(p.date),
+            p.start ? `${formatIsoDate(p.date)} (latest balance)` : formatIsoDate(p.date),
         },
         {
           key: "median",
@@ -207,7 +211,7 @@ export function FanChart({
           align: "end",
           cell: (p) =>
             p.scheduledMinor === 0n ? (
-              <span className="muted">None</span>
+              <NoValue />
             ) : (
               <Money minor={p.scheduledMinor} currency={currency} signed tone />
             ),
@@ -249,7 +253,7 @@ function FanTooltip({
     <div className="chart-tooltip">
       <p className="chart-tooltip__title">
         {formatIsoDate(point.date)}
-        {point.start ? ", today’s balance" : ""}
+        {point.start ? ", latest balance" : ""}
       </p>
       <dl>
         <div>

@@ -78,7 +78,7 @@ test("the projection responds to scenarios and can be saved (VA-F07)", async ({ 
   const chart = page.getByRole("figure", { name: "Projected balance" });
   await chart.getByRole("button", { name: "Show table" }).click();
   await expect(chart.getByRole("row")).toHaveCount(92); // header, today and 90 days
-  await expect(chart.getByRole("row", { name: /20 Nov 2026 \(today’s balance\)/ })).toBeVisible();
+  await expect(chart.getByRole("row", { name: /20 Nov 2026 \(latest balance\)/ })).toBeVisible();
 
   await page.getByRole("button", { name: "Save this projection" }).click();
   await expect(page.getByText(/^Saved /)).toBeVisible();
