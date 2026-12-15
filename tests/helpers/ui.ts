@@ -15,14 +15,19 @@ export async function signIn(page: Page) {
 
 /** Presses Tab until the focused element has the given accessible name. */
 export async function tabTo(page: Page, name: string | RegExp) {
+  const seen: string[] = [];
   for (let i = 0; i < 80; i += 1) {
     await page.keyboard.press("Tab");
-    const focused = page.locator(":focus");
-    const label =
-      (await focused.getAttribute("aria-label")) ?? (await focused.innerText().catch(() => ""));
-    if (typeof name === "string" ? label.trim() === name : name.test(label.trim())) return;
+    // Read the focused element directly: focus can sit on the body between widgets.
+    const label = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null;
+      if (!el || el === document.body) return "";
+      return (el.getAttribute("aria-label") ?? el.innerText ?? "").replace(/\s+/g, " ").trim();
+    });
+    seen.push(label.slice(0, 40));
+    if (typeof name === "string" ? label === name : name.test(label)) return;
   }
-  throw new Error(`could not reach "${String(name)}" with the keyboard`);
+  throw new Error(`could not reach "${String(name)}" with the keyboard; seen: ${seen.join(" | ")}`);
 }
 
 export async function expectNoSeriousA11yViolations(page: Page) {
