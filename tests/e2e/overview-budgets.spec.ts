@@ -34,7 +34,7 @@ test("an empty overview points to the import", async ({ page }) => {
   await expectNoSeriousA11yViolations(page);
 });
 
-test("the overview shows the month, its trend and what needs attention (VA-F05)", async ({
+test("the overview shows the month, its trend and what needs attention (VA-F06)", async ({
   page,
 }) => {
   const [account] = await ownerQuery<{ id: string }>(`SELECT id FROM account LIMIT 1`);
@@ -89,7 +89,7 @@ test("the overview shows the month, its trend and what needs attention (VA-F05)"
   await expectNoSeriousA11yViolations(page);
 });
 
-test("budgets are copied, set, changed and removed with the keyboard (VA-F06)", async ({
+test("budgets are copied, set, changed and removed with the keyboard (VA-F05)", async ({
   page,
 }) => {
   await signIn(page);
