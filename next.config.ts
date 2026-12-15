@@ -14,7 +14,13 @@ const nextConfig: NextConfig = {
   // Keep screenshots clean and the working tree free of generated helper files.
   devIndicators: false,
   agentRules: false,
-  experimental: { agentUpgrade: false },
+  experimental: {
+    agentUpgrade: false,
+    // The proxy buffers request bodies and silently truncates beyond this size. Keep it
+    // above the import limit (10 MB file + form overhead) so the route handler always sees
+    // the whole body and can refuse oversized uploads itself with a 413.
+    proxyClientMaxBodySize: "12mb",
+  },
 };
 
 export default nextConfig;
