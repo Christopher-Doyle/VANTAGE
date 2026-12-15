@@ -27,7 +27,11 @@
     "test:unit": "vitest run tests/unit tests/property"
   },
   "dependencies": {
+    "@fontsource-variable/fraunces": "^5.3.2",
+    "@fontsource-variable/inter": "^5.3.2",
+    "lucide-react": "^1.92.0",
     "next": "^16.5.1",
+    "radix-ui": "^1.8.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zod": "^4.6.7"
