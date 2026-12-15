@@ -1,181 +1,200 @@
-<div align="center">
+# Vantage
 
-# VANTAGE
+A personal finance dashboard that runs on your own computer. Import the CSV statements your
+bank already gives you, see where the money went, keep budgets on track, and look at a
+projection of the next one to three months whose every number you can trace.
 
-### Personal finance intelligence without giving up control of your data.
+[![CI](https://github.com/Christopher-Doyle/VANTAGE/actions/workflows/ci.yml/badge.svg)](https://github.com/Christopher-Doyle/VANTAGE/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/Christopher-Doyle/VANTAGE/actions/workflows/codeql.yml/badge.svg)](https://github.com/Christopher-Doyle/VANTAGE/actions/workflows/codeql.yml)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 
-**Full stack · Next.js · TypeScript · PostgreSQL · Analytics**
+![The overview in the synthetic demo: net cash flow for November 2026, six months of money in and out, spending by category and budgets](docs/screenshots/overview-dark.png)
 
-![Status](https://img.shields.io/badge/status-planned%20%7C%20Dec%202026-64748b?style=flat-square) ![Focus](https://img.shields.io/badge/focus-vantage-3b82f6?style=flat-square) ![Budget](https://img.shields.io/badge/software%20budget-R0-16a34a?style=flat-square)
+_All screenshots show the built-in synthetic demo. No real person's data appears anywhere
+in this repository._
 
-[Overview](#overview) · [Features](#planned-capabilities) · [Architecture](#architecture) · [Data & APIs](#data-model-and-api-contract) · [Roadmap](#roadmap)
+## Why
 
-</div>
+Most budgeting apps want your bank login or your statements on their servers. Vantage keeps
+everything on your machine: a Next.js app on `127.0.0.1` and PostgreSQL in Docker, with no
+outbound calls, no analytics and no telemetry. You bring the data by exporting a CSV from
+your bank. Nothing else gets in, and nothing gets out unless you export it.
 
----
+## What it does
 
-## Overview
+- **Import bank statements.** A five-step, keyboard-friendly wizard reads a CSV, detects
+  columns, date format and decimal mark, shows every parsed row and any row errors with
+  line numbers, and reviews possible duplicates before anything is saved. Importing is all
+  or nothing, and importing the same statement twice adds nothing.
+- **Transactions.** Search and filter by month, category or direction. Recategorise
+  transactions or split them across categories, exact to the cent.
+- **Rules.** Ordered "description contains" rules categorise new imports. Manual choices
+  are never overwritten.
+- **Overview.** Net cash flow for the month with its change, six months of money in and
+  out, spending ranked by category, the budgets most at risk, a 30-day projection and what
+  needs attention.
+- **Budgets.** Monthly limits per spending category, with warning and over-budget states,
+  optional carry-over of unspent money, and copying last month's limits.
+- **Forecast.** A 30, 60 or 90-day fan chart labelled as a projection, not a prediction.
+  The baseline comes from your own recent months, recurring items fall on their due dates,
+  and what-if sliders shift income or spending. Every assumption is listed with its source.
+- **Your data, your call.** Export everything as JSON or the ledger as spreadsheet-safe
+  CSV, or delete everything after typing a confirmation phrase and your password.
+- **A public demo** with synthetic data in its own database, marked on every screen.
 
-VANTAGE is a privacy-conscious personal finance dashboard that turns imported transactions into useful answers: where money went, whether a budget is on track, and how recurring spending may affect future cash flow. It is designed for **transparent financial analytics**, not investment advice or automatic bank transfers.
+Every chart has a data table, units, an accessible legend and a synthetic-data marker.
+Dark and light themes are both fully designed. The layout works down to phone width, where
+the sidebar becomes a drawer.
 
----
+| Transactions                                                   | Forecast, light theme                                               | Overview on a phone                                          |
+| -------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------ |
+| ![Transactions ledger](docs/screenshots/transactions-dark.png) | ![Forecast in the light theme](docs/screenshots/forecast-light.png) | ![Overview on a phone](docs/screenshots/overview-mobile.png) |
 
-## Project status
+| Budgets                                                     | Forecast with scenario controls                                        | Settings and privacy                                                | Overview, light theme                                               |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| ![Budgets for the month](docs/screenshots/budgets-dark.png) | ![Forecast with the what-if panel](docs/screenshots/forecast-dark.png) | ![Settings, export and privacy](docs/screenshots/settings-dark.png) | ![Overview in the light theme](docs/screenshots/overview-light.png) |
 
-> **Planned · December 2026** — This repository currently contains the product blueprint and planned implementation. Features, security controls, APIs, tests, and performance targets described below are **design goals, not claims of implemented functionality**. Demo links, screenshots and benchmarks will be added only after verification.
+## Quick start
 
-## Design principles
+You need Node.js 24, npm and Docker (for PostgreSQL 16).
 
-- **Local-first and cost-aware:** development should be possible with free/open-source tooling and without paid API subscriptions.
-- **Secure by default:** least privilege, explicit trust boundaries, secret redaction, and safe defaults.
-- **Reliable by design:** predictable state transitions, useful error messages, idempotent operations where applicable, and observable failures.
-- **Honest engineering:** reproducible demos and tests; no fabricated measurements or feature-complete badges.
-- **Accessible interfaces:** responsive layouts, keyboard navigation, legible contrast and helpful empty states.
+```sh
+git clone https://github.com/Christopher-Doyle/VANTAGE.git
+cd VANTAGE
+npm install
+npm run env:init          # writes .env with a random local database password
+```
 
-## Planned capabilities
+**Try the synthetic demo** (one command: starts PostgreSQL, seeds the demo, builds and
+serves it):
 
-| Capability         | Intended behaviour                                                    |
-| ------------------ | --------------------------------------------------------------------- |
-| Transaction import | Preview, validate and import CSV statements                           |
-| Deduplication      | Detect repeat files and repeated transaction records                  |
-| Categories         | Assign categories manually or with explainable matching rules         |
-| Budgets            | Define monthly limits and track category progress                     |
-| Analytics          | Spending trends, cash flow, income versus expenses and top categories |
-| Goals              | Set savings targets and show progress over time                       |
-| Forecasts          | Estimate future balance using clearly stated assumptions              |
-| Privacy tools      | Export and delete account data, with visible data-retention controls  |
+```sh
+npm run demo              # then open http://127.0.0.1:4310/demo
+```
+
+**Use it with your own statements:**
+
+```sh
+npm run db:up             # PostgreSQL 16 on 127.0.0.1:54329
+npm run db:migrate
+npm run build
+npm start                 # http://127.0.0.1:4310, then set up your profile
+```
+
+`npm run dev` runs the development server instead of the last two commands.
+
+## Scripts
+
+| Script                                         | What it does                                                     |
+| ---------------------------------------------- | ---------------------------------------------------------------- |
+| `dev`, `build`, `start`                        | Run, build or serve the app on `127.0.0.1:4310`                  |
+| `demo`                                         | Start PostgreSQL, seed and serve the synthetic demo              |
+| `db:up`, `db:down`                             | Start or stop the PostgreSQL container                           |
+| `db:migrate`, `db:migrate:all`, `db:seed:demo` | Apply migrations to the owner (or every) database; seed the demo |
+| `lint`, `typecheck`, `format:check`            | Static checks                                                    |
+| `test`                                         | Unit and property tests                                          |
+| `test:integration`, `test:e2e`                 | HTTP integration tests; plus browser and accessibility tests     |
+| `screenshots`                                  | Capture these screenshots from the running demo                  |
+| `benchmark`                                    | Time imports, reads and exports on a 10 000-row ledger           |
+
+## Configuration
+
+`npm run env:init` creates `.env` from `.env.example`. The settings that matter:
+
+| Variable               | Default             | Purpose                                                                                                                       |
+| ---------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`         | set by init         | The owner database                                                                                                            |
+| `DEMO_DATABASE_URL`    | set by init         | The synthetic demo database. It must be a different database from `DATABASE_URL`; the app refuses to start otherwise          |
+| `APP_HOST`, `APP_PORT` | `127.0.0.1`, `4310` | Where the app listens. Binding wider prints a warning                                                                         |
+| `DEMO_MODE`            | `false`             | Serve only the demo; the owner database is never opened                                                                       |
+| `PUBLIC_ORIGIN`        | unset               | The public `https://` address when a reverse proxy serves the app. Makes cookies Secure, sends HSTS and allows that host name |
+| `RETENTION_DAYS`       | `365`               | How long activity log entries are kept                                                                                        |
+
+Requests for any host name other than `127.0.0.1`, `localhost`, `[::1]`, `APP_HOST` or the
+host of `PUBLIC_ORIGIN` are refused.
 
 ## Architecture
 
-The diagram below is a **target architecture** and may evolve through documented architecture decision records (ADRs).
-
 ```mermaid
 flowchart LR
-    U[User] --> WEB[Next.js dashboard]
-    WEB --> AUTH[Authentication layer]
-    WEB --> API[Server actions and API]
-    CSV[Local CSV file] --> P[Import preview and validation]
-    P --> API
-    API --> S[Transaction service]
-    S --> DB[(PostgreSQL)]
-    DB --> A[Budget and analytics engine]
-    A --> API
-    API --> WEB
+  browser["Browser"] --> proxy["proxy.ts<br/>Host check, CSP"]
+  proxy --> pages["Server-rendered pages"]
+  proxy --> api["API routes<br/>route(): access, CSRF, errors"]
+  pages --> repos["Repositories<br/>lib/server"]
+  api --> repos
+  repos --> domain["Pure domain logic<br/>lib/domain"]
+  repos --> owner[("vantage<br/>owner")]
+  repos --> demo[("vantage_demo<br/>synthetic")]
 ```
 
-### Core workflow
+- **Stack:** Next.js 16 (App Router), React 19, TypeScript (strict), PostgreSQL 16 through
+  Prisma 7, Recharts, Zod, Argon2id. Fraunces and Inter are self-hosted.
+- **Money** is always integer cents (`bigint` / `BIGINT`) and travels as decimal strings.
+- **Domain logic** (parsing, fingerprints, splits, budgets, summaries, forecasts) is pure
+  and tested on its own, including property-based tests.
+- **Owner and demo** use separate databases chosen by the session. A demo session has no
+  path to owner rows, and demo writes are refused on the server.
 
-1. A user signs in to a local or self-hosted instance.
-2. They select a CSV, map its columns and preview interpreted dates, amounts and descriptions.
-3. Validation flags ambiguous formats and duplicate rows before import.
-4. Confirmed records are stored with stable import-batch provenance.
-5. User-defined category rules and overrides classify transactions.
-6. Budget and analytics queries compute results from authoritative stored values.
-7. Forecasts show assumptions, date range and uncertainty instead of promises.
-
-### Proposed technology stack
-
-| Layer       | Proposed choice                             | Rationale                                            |
-| ----------- | ------------------------------------------- | ---------------------------------------------------- |
-| Application | Next.js + React + TypeScript                | Unified frontend and backend development             |
-| Database    | PostgreSQL with migrations                  | Durable financial records and relational constraints |
-| ORM         | Prisma or Drizzle (choose after evaluation) | Typed persistence and migrations                     |
-| Auth        | Secure session-based authentication         | User isolation and safe login flows                  |
-| Charts      | Open-source React charting library          | Accessible data visualisation                        |
-| Testing     | Vitest, Playwright and database tests       | Currency math, imports and UI correctness            |
-
-## Data model and API contract
-
-The following are **draft entities and endpoint shapes** to guide implementation. They are not deployed APIs.
-
-### Primary data entities
-
-- `users`: `id`, `email`, `password_hash`, `created_at`
-- `accounts`: `id`, `user_id`, `name`, `currency`, `type`
-- `import_batches`: `id`, `user_id`, `filename_hash`, `imported_at`, `status`
-- `transactions`: `id`, `account_id`, `import_batch_id`, `posted_at`, `amount_minor`, `currency`, `description`, `dedupe_key`
-- `categories`: `id`, `user_id`, `name`, `parent_id`
-- `transaction_categories`: `transaction_id`, `category_id`, `assigned_by`
-- `budgets`: `id`, `user_id`, `category_id`, `period_start`, `limit_minor`
-- `savings_goals`: `id`, `user_id`, `target_minor`, `target_date`
-
-**Money rule:** store integer minor units (e.g. cents), not binary floating-point amounts. Display currency explicitly and preserve the imported sign convention.
-
-### Planned HTTP interface
-
-```http
-POST /api/v1/imports/preview
-POST /api/v1/imports/confirm
-GET  /api/v1/transactions
-PATCH /api/v1/transactions/{id}/category
-GET  /api/v1/analytics/summary
-GET  /api/v1/budgets
-POST /api/v1/budgets
-GET  /api/v1/forecast
-```
-
-Every endpoint must scope all queries to the authenticated user and validate access to referenced accounts.
+More: [architecture](docs/architecture.md) · [accounting rules](docs/accounting-rules.md)
+· [API (OpenAPI)](docs/api/openapi.yaml) · [decision records](docs/adr) ·
+[requirements traceability](docs/requirements-traceability.md) ·
+[five-minute demo](docs/DEMO.md)
 
 ## Security and privacy
 
-Use hashed passwords through a vetted auth implementation, secure session cookies, CSRF defenses where applicable, rate limiting and strict per-user row ownership. Never commit real bank statements or financial identifiers. CSV imports must be treated as untrusted input, including spreadsheet formula-injection handling on export. The first release will not require banking credentials or access to live bank APIs.
+- Binds to `127.0.0.1` by default. PostgreSQL is published on `127.0.0.1` only.
+- Argon2id password hashing and throttled sign-in. Sessions are HttpOnly and
+  SameSite=Strict, with idle and absolute expiry.
+- A CSRF token and a same-origin check on every change, a nonce-based Content Security
+  Policy, and a Host allowlist against DNS rebinding.
+- Statement files are never stored, only their SHA-256. Logs redact amounts,
+  descriptions, emails and secrets.
+- Export and full deletion are always available in Settings.
 
-## User journey
+See [privacy](docs/privacy.md), the [threat review](docs/security/threat-review.md) and
+[SECURITY.md](SECURITY.md) for reporting a vulnerability.
 
-**Planned local workflow (after implementation):** start the application and local database, register a test account, upload a provided fictional CSV statement, preview mappings, confirm import, review categories and charts, add a monthly budget and inspect the forecast assumptions. Published setup instructions will be verified against a clean installation before release.
+## Testing
 
-## Expected repository structure
-
-```text
-vantage/
-├── src/app/                  # Next.js routes and pages
-├── src/components/           # Reusable UI and charts
-├── src/server/               # Domain services and secure APIs
-├── src/lib/                  # Validation, money and date helpers
-├── prisma/ or drizzle/       # Schema and migrations
-├── fixtures/                 # Fictional CSV samples
-├── tests/                    # Import, money and UI tests
-├── docs/                     # Data model and privacy decisions
-├── .github/workflows/
-└── README.md
+```sh
+npm test                  # unit and property tests
+npm run test:e2e          # integration, browser and axe accessibility tests
 ```
 
-## Definition of done — first working release
+The integration and browser suites build the app and run it on `127.0.0.1:4311` against
+separate test databases. They cover:
 
-- A fictional CSV can be previewed, validated and imported with no silent loss of records.
-- Importing the same file twice does not double-count spending.
-- Transactions stay isolated between independent test accounts.
-- Budget totals agree exactly with the underlying integer-cent transactions.
-- A user can correct categories and see calculations update consistently.
-- Forecasts state their assumptions and do not imply guaranteed outcomes.
+- the 100-row import done once with the keyboard alone;
+- an R100 expense split into R60 and R40;
+- budgets agreeing with imports to the cent;
+- forecasts tracing back to their source months;
+- the demo never reaching owner data;
+- every screen checked with axe in both themes at desktop and phone sizes.
 
-## Engineering standards
+[Benchmark results](docs/benchmark.md) for a 10 000-transaction ledger are recorded with
+the machine they ran on.
 
-| Area            | Standard                                                                             |
-| --------------- | ------------------------------------------------------------------------------------ |
-| Version control | Small, descriptive commits to `main` during solo development                         |
-| Quality         | Linting, formatting, type checks, unit tests and integration tests                   |
-| Documentation   | Architecture decisions, API examples, threat model and setup instructions            |
-| Security        | No credentials in Git; dependency review; input validation; least-privilege defaults |
-| Demos           | Clearly labelled synthetic/fixture data where used; no misleading production claims  |
-| Budget          | R0 target for tools and service subscriptions; cloud deployment is optional          |
+## Limitations
+
+- **One owner per install.** There is no multi-user support.
+- **CSV import only.** There is no bank connection (by design), and no OFX or PDF import.
+- **One currency at a time.** Accounts in another currency are listed but left out of
+  totals. No exchange rates are applied.
+- **The forecast is a simple, transparent method** (median of recent months plus scheduled
+  items), not a statistical model. It is not financial advice.
+- **The public demo** needs a reverse proxy with rate limiting if it is hosted on the
+  internet.
+- **The interface is in English.** Formatting is South African (en-ZA, rand).
 
 ## Roadmap
 
-- [ ] **Foundation:** repository structure, developer setup, linting and CI
-- [ ] **Core:** implement the primary workflow end-to-end with deterministic fixtures
-- [ ] **Reliability:** input validation, state/error handling, security controls and automated tests
-- [ ] **Experience:** responsive dashboard, accessibility and understandable feedback
-- [ ] **Release:** documented local demo, screenshots, reproducible test results and v0.1.0 tag
+- Editing recurring items in place, and suggesting them from repeated transactions
+- Savings goals
+- OFX/QFX import
+- Streaming exports for very large ledgers
+- Encrypted backup and restore of the database volume
 
-## Contributing
+## Contributing and licence
 
-This is initially a solo portfolio project. Suggestions and thoughtful issues are welcome once development begins. Before opening a pull request, explain the problem, proposed change, tests and any security impact.
-
-## Maintainer
-
-Built by **[Christopher Doyle](https://github.com/Christopher-Doyle)** as part of a four-project December 2026 engineering portfolio series.
-
-## Licence
-
-A licence has **not yet been selected**. Until a licence file is added, please do not assume permission to reuse or redistribute the code. The README and project plan are provided for viewing.
+See [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md). Released under
+the [MIT licence](LICENSE). Built by [Christopher Doyle](https://github.com/Christopher-Doyle).

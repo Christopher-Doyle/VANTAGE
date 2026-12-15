@@ -8,8 +8,10 @@ const base = process.env.APP_URL || "http://127.0.0.1:4310";
 const out = "docs/screenshots";
 mkdirSync(out, { recursive: true });
 
+// The seeded demo ends mid-December 2026; November is its last complete month.
+const MONTH = "2026-11";
 const pages = [
-  ["overview", "/overview"],
+  ["overview", `/overview?month=${MONTH}`],
   ["transactions", "/transactions"],
   ["budgets", "/budgets"],
   ["forecast", "/forecast"],
@@ -17,9 +19,9 @@ const pages = [
 ];
 const shots = [
   ...pages.map(([name, path]) => ({ name: `${name}-dark`, path, theme: "dark", w: 1440, h: 900 })),
-  { name: "overview-light", path: "/overview", theme: "light", w: 1440, h: 900 },
+  { name: "overview-light", path: `/overview?month=${MONTH}`, theme: "light", w: 1440, h: 900 },
   { name: "forecast-light", path: "/forecast", theme: "light", w: 1440, h: 900 },
-  { name: "overview-mobile", path: "/overview", theme: "dark", w: 390, h: 844 },
+  { name: "overview-mobile", path: `/overview?month=${MONTH}`, theme: "dark", w: 390, h: 844 },
 ];
 
 const browser = await chromium.launch();
