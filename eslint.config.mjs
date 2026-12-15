@@ -24,6 +24,7 @@ export default defineConfig([
   },
   globalIgnores([
     ".local/**",
+    ".next-test/**",
     ".next/**",
     "out/**",
     "build/**",

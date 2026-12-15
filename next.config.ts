@@ -2,7 +2,11 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // The test server builds into its own directory so it can run beside `npm run dev`.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   poweredByHeader: false,
+  // Pin the workspace root so a lockfile in a parent folder is never picked up.
+  turbopack: { root: process.cwd() },
   typedRoutes: true,
   // The app is local-first: no remote images, no external asset hosts.
   images: { unoptimized: true },
