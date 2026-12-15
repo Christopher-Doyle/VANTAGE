@@ -77,6 +77,23 @@ export function errorResponse(error: unknown, correlationId: string): NextRespon
       },
     );
   }
+  // Races the explicit checks cannot rule out: two requests creating the same record, or
+  // a record removed between the ownership check and the write.
+  const prismaCode =
+    (error as { name?: unknown; code?: unknown } | null)?.name === "PrismaClientKnownRequestError"
+      ? (error as { code?: unknown }).code
+      : undefined;
+  if (prismaCode === "P2002") {
+    return errorResponse(
+      new ApiError(
+        409,
+        "conflict",
+        "This changed at the same moment elsewhere. Reload and try again.",
+      ),
+      correlationId,
+    );
+  }
+  if (prismaCode === "P2025") return errorResponse(errors.notFound(), correlationId);
   log.error("request.unhandled_error", {
     correlationId,
     errorName: error instanceof Error ? error.name : typeof error,

@@ -272,6 +272,7 @@ export async function applyRules(args: {
           cleanedDescription: true,
           categorisedBy: true,
           ruleId: true,
+          version: true,
           splits: { select: { id: true, categoryId: true } },
         },
       });
@@ -292,22 +293,29 @@ export async function applyRules(args: {
         if (!split) continue;
         if (decision.outcome === "categorised") {
           if (row.ruleId === decision.ruleId && split.categoryId === decision.categoryId) continue;
-          await tx.transactionSplit.update({
-            where: { id: split.id },
-            data: { categoryId: decision.categoryId },
-          });
-          await tx.transaction.update({
-            where: { id: row.id },
+          // Only if nobody changed the transaction since it was read (for example a manual
+          // recategorisation saved at the same moment); otherwise that edit wins.
+          const claimed = await tx.transaction.updateMany({
+            where: { id: row.id, version: row.version },
             data: { categorisedBy: "rule", ruleId: decision.ruleId, version: { increment: 1 } },
+          });
+          if (claimed.count === 0) continue;
+          await tx.transactionSplit.updateMany({
+            where: { id: split.id, transactionId: row.id },
+            data: { categoryId: decision.categoryId },
           });
           outcome.changed += 1;
         } else if (decision.reason === "manual") {
           outcome.skippedManual += 1;
         } else if (decision.reason === "no_match" && row.categorisedBy === "rule") {
-          await tx.transactionSplit.update({ where: { id: split.id }, data: { categoryId: null } });
-          await tx.transaction.update({
-            where: { id: row.id },
+          const claimed = await tx.transaction.updateMany({
+            where: { id: row.id, version: row.version },
             data: { categorisedBy: "none", ruleId: null, version: { increment: 1 } },
+          });
+          if (claimed.count === 0) continue;
+          await tx.transactionSplit.updateMany({
+            where: { id: split.id, transactionId: row.id },
+            data: { categoryId: null },
           });
           outcome.cleared += 1;
         }
