@@ -2,7 +2,7 @@
 
 import { X } from "lucide-react";
 import { Dialog as RadixDialog } from "radix-ui";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 
 type DialogProps = {
   open: boolean;
@@ -29,6 +29,7 @@ export function Dialog({
   destructive = false,
   size = "md",
 }: DialogProps) {
+  const content = useRef<HTMLDivElement>(null);
   const block = (event: Event) => {
     if (destructive) event.preventDefault();
   };
@@ -37,8 +38,17 @@ export function Dialog({
       <RadixDialog.Portal>
         <RadixDialog.Overlay className="dialog-overlay" />
         <RadixDialog.Content
+          ref={content}
           className={`dialog dialog--${size}`}
           data-destructive={destructive || undefined}
+          onOpenAutoFocus={(event) => {
+            // A dialog that exists to collect one value starts on that field.
+            const target = content.current?.querySelector<HTMLElement>("[data-autofocus]");
+            if (target) {
+              event.preventDefault();
+              target.focus();
+            }
+          }}
           onEscapeKeyDown={block}
           onPointerDownOutside={block}
           onInteractOutside={block}
