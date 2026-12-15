@@ -22,7 +22,14 @@ export function CategoryChip({ category }: { category: CategoryOption | null | u
   );
 }
 
-export function CategoryOptions({ categories }: { categories: CategoryOption[] }) {
+export function CategoryOptions({
+  categories,
+  emptyLabel = "Uncategorised",
+}: {
+  categories: CategoryOption[];
+  /** Label for the empty choice, e.g. a prompt when a category is required. */
+  emptyLabel?: string;
+}) {
   const groups: [string, CategoryOption["type"]][] = [
     ["Spending", "expense"],
     ["Income", "income"],
@@ -30,7 +37,7 @@ export function CategoryOptions({ categories }: { categories: CategoryOption[] }
   ];
   return (
     <>
-      <option value="">Uncategorised</option>
+      <option value="">{emptyLabel}</option>
       {groups.map(([label, type]) => {
         const items = categories.filter((c) => c.type === type);
         if (items.length === 0) return null;

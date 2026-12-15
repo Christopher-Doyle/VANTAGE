@@ -1,0 +1,133 @@
+/* ---------- Settings sections ---------- */
+
+.settings-section {
+  display: grid;
+  gap: var(--space-2);
+  padding-block: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+
+.settings-section:first-of-type {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.settings-section__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.settings-section__lede {
+  max-width: 62ch;
+  margin: var(--space-0-5) 0 0;
+}
+
+/* ---------- Rules ---------- */
+
+.rule-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-inner);
+  background: var(--surface-1);
+}
+
+.rule-item {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1-5) var(--space-2);
+}
+
+.rule-item + .rule-item {
+  border-top: 1px solid var(--border);
+}
+
+.rule-item__position {
+  color: var(--fg-subtle);
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-variant-numeric: lining-nums tabular-nums;
+  text-align: center;
+}
+
+.rule-item__body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rule-item__body p {
+  margin: 0;
+}
+
+.rule-item__name {
+  font-weight: 600;
+}
+
+.rule-item__match {
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.rule-item__sets {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+}
+
+.rule-item[data-disabled] .rule-item__name,
+.rule-item[data-disabled] .rule-item__sets {
+  color: var(--fg-muted);
+}
+
+.rule-item__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+}
+
+.rule-item__toggle {
+  margin-right: var(--space-1);
+}
+
+@media (max-width: 640px) {
+  .rule-item {
+    grid-template-columns: 1.5rem minmax(0, 1fr);
+  }
+  .rule-item__actions {
+    grid-column: 2;
+    flex-wrap: wrap;
+  }
+}
+
+.rule-form__match {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  gap: var(--space-1-5);
+  align-items: start;
+}
+
+@media (max-width: 520px) {
+  .rule-form__match {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .rule-item {
+    row-gap: var(--space-1);
+  }
+  .rule-item > .badge {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
