@@ -122,12 +122,32 @@ export type Analysis = {
   rowCount: number;
   suggestion: MappingSuggestion;
   mapping: ColumnMapping | null;
+  /** Where the mapping came from: the caller, a previous import of this layout, or detection. */
+  mappingSource: "chosen" | "previous_import" | "detected" | null;
+  /** Fingerprint of the header row layout, used to remember mappings between imports. */
+  layout: string | null;
   rows: CanonicalRow[];
   errors: RowError[];
 };
 
+/**
+ * Identifies a statement layout by its delimiter and header cells, so a mapping confirmed
+ * once can be reused for the next file from the same bank. Files without a header have no
+ * reliable layout identity and are always detected afresh.
+ */
+export function layoutSignature(delimiter: string, header: string[]): string {
+  const cells = header.map((cell) => cell.trim().toLowerCase());
+  return createHash("sha256")
+    .update(JSON.stringify([delimiter, cells]))
+    .digest("hex");
+}
+
 /** Decodes and parses an upload, suggests a mapping and applies the chosen one. Stores nothing. */
-export function analyseUpload(bytes: Uint8Array, mapping?: ColumnMapping): Analysis {
+export function analyseUpload(
+  bytes: Uint8Array,
+  mapping?: ColumnMapping,
+  rememberedMapping?: (layout: string) => ColumnMapping | null,
+): Analysis {
   const decoded = decodeUpload(bytes);
   if (!decoded.ok) {
     const [code, message] = DECODE_MESSAGES[decoded.code];
@@ -144,7 +164,19 @@ export function analyseUpload(bytes: Uint8Array, mapping?: ColumnMapping): Analy
     );
   }
   const suggestion = suggestMapping(parsed.rows);
-  const chosen = mapping ?? suggestion.mapping;
+  const layout =
+    suggestion.mapping?.hasHeader && parsed.rows[0]
+      ? layoutSignature(delimiter, parsed.rows[0])
+      : null;
+  const remembered = !mapping && layout && rememberedMapping ? rememberedMapping(layout) : null;
+  const chosen = mapping ?? remembered ?? suggestion.mapping;
+  const mappingSource = mapping
+    ? "chosen"
+    : remembered
+      ? "previous_import"
+      : chosen
+        ? "detected"
+        : null;
   const hasHeader = chosen?.hasHeader ?? suggestion.mapping?.hasHeader ?? false;
   const normalised = chosen
     ? normaliseRows(parsed.rows, parsed.lines, chosen, { today: latestAllowedDate() })
@@ -158,6 +190,8 @@ export function analyseUpload(bytes: Uint8Array, mapping?: ColumnMapping): Analy
     rowCount: parsed.rows.length - (hasHeader ? 1 : 0),
     suggestion,
     mapping: chosen,
+    mappingSource,
+    layout,
     rows: normalised.rows,
     errors: normalised.errors,
   };
@@ -205,6 +239,27 @@ async function loadExisting(
   }));
 }
 
+/** Mappings confirmed by recent completed imports into this account, newest first per layout. */
+async function rememberedMappings(
+  db: Client,
+  accountId: string,
+): Promise<Map<string, ColumnMapping>> {
+  const batches = await db.importBatch.findMany({
+    where: { accountId, status: "completed" },
+    orderBy: [{ importedAt: "desc" }, { id: "asc" }],
+    take: 25,
+    select: { mappingJson: true },
+  });
+  const out = new Map<string, ColumnMapping>();
+  for (const batch of batches) {
+    const stored = batch.mappingJson as { layout?: unknown; mapping?: unknown } | null;
+    if (typeof stored?.layout !== "string" || out.has(stored.layout)) continue;
+    const parsed = mappingSchema.safeParse(stored.mapping);
+    if (parsed.success) out.set(stored.layout, parsed.data);
+  }
+  return out;
+}
+
 export type PreviewResult = Omit<Analysis, "rows"> & {
   plan: ImportPlan | null;
   /** Existing records referenced by possible duplicates, for side-by-side review. */
@@ -219,7 +274,12 @@ export async function previewImport(
   mapping?: ColumnMapping,
 ): Promise<PreviewResult> {
   await requireAccount(db, userId, accountId);
-  const { rows, ...analysis } = analyseUpload(bytes, mapping);
+  const templates = await rememberedMappings(db, accountId);
+  const { rows, ...analysis } = analyseUpload(
+    bytes,
+    mapping,
+    (layout) => templates.get(layout) ?? null,
+  );
   if (!analysis.mapping) return { ...analysis, plan: null, matches: [] };
   const existing = await loadExisting(db, accountId, rows);
   const plan = planImport({ accountId, rows, existing });
@@ -426,6 +486,7 @@ export async function commitImport(args: {
             importedAt: new Date(),
             mappingJson: {
               mapping,
+              layout: analysis.layout,
               delimiter: analysis.delimiter,
               encoding: analysis.encoding,
               outcome: outcomeCounts,

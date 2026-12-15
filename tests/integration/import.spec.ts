@@ -77,6 +77,7 @@ test.describe("import preview (VA-F02)", () => {
     expect(body.plan.counts).toEqual({ total: 100, new: 100, duplicate: 0, possibleDuplicate: 0 });
     expect(typeof body.plan.rows[0].amountMinor).toBe("string");
     expect(body.fileHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(body.mappingSource).toBe("detected");
     hundredMapping = body.mapping;
     expect(await countTransactions()).toBe(0);
     const [batches] = await ownerQuery<{ n: string }>(
@@ -210,7 +211,11 @@ test.describe("import commit (VA-F03)", () => {
 
   test("importing the same file again under a new key adds nothing", async () => {
     const again = await preview(owner, accountId, HUNDRED);
-    expect((await again.json()).plan.counts).toMatchObject({ new: 0, duplicate: 100 });
+    const body = await again.json();
+    expect(body.plan.counts).toMatchObject({ new: 0, duplicate: 100 });
+    // The mapping confirmed by the first import is remembered for this layout.
+    expect(body.mappingSource).toBe("previous_import");
+    expect(body.mapping).toEqual(hundredMapping);
 
     const response = await commit(owner, {
       buffer: HUNDRED,

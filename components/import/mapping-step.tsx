@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleAlert } from "lucide-react";
+import { CircleAlert, History } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Select } from "@/components/ui/field";
 import { formatIsoDate } from "@/lib/domain/dates";
@@ -132,7 +132,14 @@ export function MappingStep({
         We matched the columns automatically. Check how the sample values read next to each choice,
         and change anything that reads wrongly.
       </p>
-      {preview.suggestion.unresolved.length > 0 && (
+      {preview.mappingSource === "previous_import" && (
+        <p className="notice" data-tone="info" role="status">
+          <History size={18} strokeWidth={1.75} aria-hidden="true" />
+          This file has the same layout as one you imported before, so we reused the mapping you
+          confirmed then.
+        </p>
+      )}
+      {preview.mappingSource !== "previous_import" && preview.suggestion.unresolved.length > 0 && (
         <p className="notice" data-tone="warning" role="status">
           We could not find the {preview.suggestion.unresolved.join(", ")} column
           {preview.suggestion.unresolved.length === 1 ? "" : "s"} on our own. Choose{" "}

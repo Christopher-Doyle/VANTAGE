@@ -29,6 +29,8 @@ export type PreviewJson = {
     dateAlternatives: DateFormat[];
   };
   mapping: ColumnMapping | null;
+  mappingSource: "chosen" | "previous_import" | "detected" | null;
+  layout: string | null;
   errors: RowError[];
   plan: {
     rows: PlannedRowJson[];
