@@ -1,0 +1,305 @@
+/* ---------- Overview tiles ---------- */
+
+.tile__link {
+  flex: none;
+  color: var(--accent-text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklch, currentColor 35%, transparent);
+  text-underline-offset: 3px;
+}
+
+.tile__link:hover {
+  text-decoration-color: currentColor;
+}
+
+/* Net cash flow: the one hero figure on the page. Proportional figures read better at
+   display size than the tabular ones used in columns. */
+.net-tile__figure {
+  margin-top: var(--space-1);
+  font-variant-numeric: lining-nums proportional-nums;
+}
+
+.delta-chip {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  margin: 0;
+  padding: 4px var(--space-1-5) 4px var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.delta-chip[data-direction="up"] {
+  background: var(--success-soft);
+  color: var(--success-text);
+}
+
+.delta-chip[data-direction="down"] {
+  background: var(--danger-soft);
+  color: var(--danger-text);
+}
+
+.delta-chip[data-direction="none"] {
+  padding-left: var(--space-1-5);
+  font-weight: 500;
+}
+
+.net-tile__split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: auto 0 0;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+}
+
+.net-tile__split dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.net-tile__split dd {
+  margin: 2px 0 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.net-tile__key {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.net-tile__key[data-series="income"] {
+  background: var(--series-income);
+}
+
+.net-tile__key[data-series="spend"] {
+  background: var(--series-spend);
+}
+
+/* ---------- Chart tooltip ---------- */
+
+.chart-tooltip {
+  min-width: 180px;
+  padding: var(--space-1) var(--space-1-5);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-2);
+  box-shadow: var(--shadow-2);
+  font-size: var(--text-sm);
+}
+
+.chart-tooltip p {
+  margin: 0;
+}
+
+.chart-tooltip__title {
+  margin-bottom: 6px !important;
+  color: var(--fg-muted);
+}
+
+.chart-tooltip dl {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+
+.chart-tooltip dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.chart-tooltip dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--fg-muted);
+}
+
+.chart-tooltip dd {
+  margin: 0;
+  color: var(--fg);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-tooltip__key {
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
+}
+
+/* ---------- Ranked category bars ---------- */
+
+.ranking {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.ranking th,
+.ranking td {
+  padding: 7px 0;
+  text-align: start;
+  font-weight: 400;
+}
+
+.ranking tbody th {
+  width: 34%;
+  padding-right: var(--space-2);
+}
+
+.ranking__bar-cell {
+  width: 100%;
+}
+
+.ranking__bar {
+  display: block;
+  min-width: 2px;
+  height: 10px;
+  border-radius: 0 4px 4px 0;
+  background: var(--series-spend);
+}
+
+.ranking__bar[data-other] {
+  background: var(--fg-subtle);
+}
+
+.ranking__amount {
+  padding-left: var(--space-2) !important;
+  text-align: end !important;
+  white-space: nowrap;
+}
+
+.ranking tfoot th,
+.ranking tfoot td {
+  padding-top: var(--space-1-5);
+  border-top: 1px solid var(--border);
+  font-weight: 600;
+}
+
+/* ---------- Budget meters ---------- */
+
+.budget-meter {
+  display: grid;
+  gap: 6px;
+}
+
+.budget-meter__head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px var(--space-1);
+  font-size: var(--text-sm);
+}
+
+.budget-meter__name {
+  font-weight: 600;
+}
+
+.budget-meter__track {
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  overflow: hidden;
+}
+
+.budget-meter__track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+.budget-meter[data-status="warning"] .budget-meter__track {
+  background: var(--warning-soft);
+}
+
+.budget-meter[data-status="warning"] .budget-meter__track > span {
+  background: var(--warning);
+}
+
+.budget-meter[data-status="over"] .budget-meter__track {
+  background: var(--danger-soft);
+}
+
+.budget-meter[data-status="over"] .budget-meter__track > span {
+  background: var(--danger);
+}
+
+.budget-meter__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.budget-meter[data-status="on_track"] .budget-meter__status svg {
+  color: var(--accent-text);
+}
+
+.budget-meter[data-status="warning"] .budget-meter__status svg {
+  color: var(--warning-text);
+}
+
+.budget-meter[data-status="over"] .budget-meter__status {
+  color: var(--danger-text);
+}
+
+.budget-meter__status .muted {
+  font-weight: 400;
+}
+
+/* ---------- Alerts ---------- */
+
+.alert-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.alert-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: var(--space-1-5) 0;
+  font-size: var(--text-sm);
+}
+
+.alert-item + .alert-item {
+  border-top: 1px solid var(--border);
+}
+
+.alert-item[data-tone="danger"] > svg {
+  color: var(--danger-text);
+}
+
+.alert-item[data-tone="warning"] > svg {
+  color: var(--warning-text);
+}
+
+.alert-item[data-tone="info"] > svg {
+  color: var(--accent-text);
+}
+
+.net-tile__note {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
