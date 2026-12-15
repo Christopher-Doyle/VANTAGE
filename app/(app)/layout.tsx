@@ -1,10 +1,12 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { AppShell } from "@/components/shell/app-shell";
+import { TopbarMonth } from "@/components/shell/topbar-month";
 import { ToastProvider } from "@/components/ui/toast";
 import { getSession } from "@/lib/server/auth/session";
+import { ACCOUNT_COOKIE, currentMonth, latestMonth } from "@/lib/server/page-context";
 import { listAccounts } from "@/lib/server/repos/accounts";
 import { parseTheme, THEME_COOKIE } from "@/lib/ui/theme";
 
@@ -17,8 +19,11 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const jar = await cookies();
   const theme = parseTheme(jar.get(THEME_COOKIE)?.value);
   const accounts = await listAccounts(session.db, session.userId);
-  const preferred = jar.get("vantage-account")?.value;
+  const preferred = jar.get(ACCOUNT_COOKIE)?.value;
   const active = accounts.find((a) => a.id === preferred) ?? accounts[0] ?? null;
+  const thisMonth = currentMonth();
+  const latest = active ? await latestMonth(session.db, active.id) : null;
+  const defaultMonth = latest ?? thisMonth;
 
   return (
     <ToastProvider>
@@ -30,6 +35,14 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         demo={session.isDemo}
         userLabel={session.isDemo ? "Demo visitor" : session.email}
         signOut={<SignOutButton isDemo={session.isDemo} />}
+        topbar={
+          <Suspense fallback={null}>
+            <TopbarMonth
+              defaultMonth={defaultMonth}
+              max={defaultMonth > thisMonth ? defaultMonth : thisMonth}
+            />
+          </Suspense>
+        }
       >
         {children}
       </AppShell>
