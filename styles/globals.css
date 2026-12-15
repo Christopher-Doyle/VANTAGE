@@ -6,6 +6,7 @@
 @import "./ledger.css";
 @import "./settings.css";
 @import "./overview.css";
+@import "./budgets.css";
 
 *,
 *::before,

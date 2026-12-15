@@ -1,0 +1,55 @@
+/* ---------- Budgets ---------- */
+
+/* A flex column, not a grid: tiles carry bento column spans that would otherwise
+   create implicit grid columns here. */
+.budgets {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.budgets__note {
+  margin: calc(var(--space-2) * -1) 0 0;
+  font-size: var(--text-sm);
+}
+
+.budgets__copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1-5);
+}
+
+.budgets__used {
+  min-width: 12rem;
+}
+
+.budget-meter--cell {
+  gap: 4px;
+}
+
+.budgets__carry {
+  display: block;
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.budgets__over {
+  color: var(--danger-text);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.budgets__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-0-5);
+  white-space: nowrap;
+}
+
+.budgets .data-table td:first-child,
+.budgets .data-table th:first-child {
+  white-space: nowrap;
+}
