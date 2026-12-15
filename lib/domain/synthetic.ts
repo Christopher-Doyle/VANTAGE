@@ -313,21 +313,21 @@ export function generateSyntheticDataset(
     })),
   );
 
-  const RULES: [string, CategoryName][] = [
-    ["SALARY", "Salary"],
-    ["WILLOWBROOK", "Rent"],
-    ["FRESHCO", "Groceries"],
-    ["BAOBAB GROCER", "Groceries"],
-    ["SPAZA", "Groceries"],
-    ["MERIDIAN FUELS", "Fuel"],
-    ["KAROO PETROLEUM", "Fuel"],
-    ["EASTVALE", "Utilities"],
-    ["SKYLINK", "Data & airtime"],
-    ["TRANSFER", "Transfers"],
+  const RULES: [string, CategoryName, string][] = [
+    ["SALARY", "Salary", "Salary payments"],
+    ["WILLOWBROOK", "Rent", "Willowbrook rent"],
+    ["FRESHCO", "Groceries", "FreshCo Market"],
+    ["BAOBAB GROCER", "Groceries", "Baobab Grocer"],
+    ["SPAZA", "Groceries", "Corner spaza"],
+    ["MERIDIAN FUELS", "Fuel", "Meridian Fuels"],
+    ["KAROO PETROLEUM", "Fuel", "Karoo Petroleum"],
+    ["EASTVALE", "Utilities", "Eastvale municipal account"],
+    ["SKYLINK", "Data & airtime", "Skylink mobile"],
+    ["TRANSFER", "Transfers", "Transfers between accounts"],
   ];
-  const rules: SyntheticRule[] = RULES.map(([value, name], index) => ({
+  const rules: SyntheticRule[] = RULES.map(([value, name, label], index) => ({
     id: random.uuid(),
-    name: `${value.charAt(0)}${value.slice(1).toLowerCase()} → ${name}`,
+    name: label,
     priority: (index + 1) * 10,
     matcher: { field: "description", operator: "contains", value },
     categoryId: cat(name),
