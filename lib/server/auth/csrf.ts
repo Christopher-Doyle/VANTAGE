@@ -13,12 +13,22 @@ export function isSameOrigin(headers: Headers, requestUrl: string): boolean {
     if (origin === "null") return false;
     try {
       const parsed = new URL(origin);
-      return parsed.protocol === expected.protocol && parsed.host === expectedHost;
+      if (parsed.protocol === expected.protocol && parsed.host === expectedHost) return true;
+      // Behind a TLS-terminating proxy the browser origin is the configured public one.
+      return Boolean(process.env.PUBLIC_ORIGIN) && parsed.origin === publicOriginValue();
     } catch {
       return false;
     }
   }
   return headers.get("sec-fetch-site") === "same-origin";
+}
+
+function publicOriginValue(): string | null {
+  try {
+    return new URL(process.env.PUBLIC_ORIGIN ?? "").origin;
+  } catch {
+    return null;
+  }
 }
 
 /** Constant-time comparison of the per-session CSRF token. */

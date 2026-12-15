@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { isAllowedHost, wantsSecureCookies } from "@/lib/server/origin";
 
 /**
  * Security headers for every response, with a fresh CSP nonce per request.
@@ -8,9 +9,16 @@ import { NextResponse, type NextRequest } from "next/server";
  * require the nonce.
  */
 export function proxy(request: NextRequest) {
+  // Refuse unknown Host names first (DNS rebinding); see lib/server/origin.ts.
+  if (!isAllowedHost(request.headers.get("host"))) {
+    return new NextResponse("Unknown host. Open Vantage at the address it was set up on.\n", {
+      status: 421,
+      headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
+    });
+  }
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const isDev = process.env.NODE_ENV === "development";
-  const https = request.nextUrl.protocol === "https:";
+  const https = wantsSecureCookies(request.nextUrl.protocol);
 
   const csp = [
     "default-src 'self'",

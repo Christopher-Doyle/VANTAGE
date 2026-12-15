@@ -1,4 +1,5 @@
 import { audit } from "@/lib/server/audit";
+import { wantsSecureCookies } from "@/lib/server/origin";
 import { hashPassword, setupSchema } from "@/lib/server/auth/credentials";
 import { startSession } from "@/lib/server/auth/session";
 import { getConfig } from "@/lib/server/config";
@@ -35,6 +36,10 @@ export const POST = route("public", async ({ request, correlationId }) => {
     return created;
   });
 
-  const { csrfToken } = await startSession("owner", user.id, request.nextUrl.protocol === "https:");
+  const { csrfToken } = await startSession(
+    "owner",
+    user.id,
+    wantsSecureCookies(request.nextUrl.protocol),
+  );
   return json({ user: { email: user.email }, csrfToken }, { status: 201, correlationId });
 });
