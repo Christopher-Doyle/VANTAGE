@@ -1,0 +1,21 @@
+// Starts `next dev` / `next start` bound to APP_HOST:APP_PORT (default 127.0.0.1:4310).
+// Binding to all interfaces must be an explicit choice, never a silent default.
+import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+
+if (existsSync(".env")) process.loadEnvFile(".env");
+
+const mode = process.argv[2] ?? "dev";
+const host = process.env.APP_HOST || "127.0.0.1";
+const port = process.env.APP_PORT || "4310";
+
+if (host === "0.0.0.0" || host === "::") {
+  console.warn(`[vantage] WARNING: APP_HOST=${host} exposes the app beyond this machine.`);
+}
+
+const child = spawn(
+  process.execPath,
+  ["node_modules/next/dist/bin/next", mode, "-H", host, "-p", port, ...process.argv.slice(3)],
+  { stdio: "inherit", env: process.env },
+);
+child.on("exit", (code) => process.exit(code ?? 1));
