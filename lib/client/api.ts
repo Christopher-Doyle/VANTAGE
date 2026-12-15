@@ -38,6 +38,8 @@ export async function api<T>(
   init: {
     method?: string;
     body?: unknown;
+    /** Multipart upload; the browser sets the boundary header itself. */
+    form?: FormData;
     headers?: Record<string, string>;
     signal?: AbortSignal;
   } = {},
@@ -54,7 +56,7 @@ export async function api<T>(
     response = await fetch(path, {
       method,
       headers,
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      body: init.form ?? (init.body === undefined ? undefined : JSON.stringify(init.body)),
       credentials: "same-origin",
       signal: init.signal,
     });
