@@ -1,0 +1,258 @@
+/* ---------- Landing ---------- */
+
+.landing {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+}
+
+.landing__bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: var(--space-3) var(--space-4);
+}
+
+.landing__hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  align-items: center;
+  gap: var(--space-8);
+  min-height: 100svh;
+  padding: var(--space-10)
+    max(var(--space-4), calc((100vw - var(--content-max)) / 2 + var(--space-4)));
+}
+
+.landing__copy {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 40rem;
+}
+
+.landing__title {
+  font-size: clamp(2.5rem, 1.6rem + 3.4vw, 4.5rem);
+  font-weight: 400;
+  font-variation-settings: "opsz" 144;
+  letter-spacing: -0.022em;
+  line-height: 1.04;
+  word-spacing: 0.04em;
+}
+
+.landing__lede {
+  max-width: 34rem;
+  color: var(--fg-muted);
+  font-size: var(--text-md);
+  line-height: 1.6;
+}
+
+.landing__actions {
+  gap: var(--space-1-5);
+}
+
+.landing__note {
+  color: var(--fg-subtle);
+  font-size: var(--text-sm);
+}
+
+/* The aurora dissolves into the canvas instead of ending on a hard edge. */
+.landing__hero.aurora::before,
+.landing__hero.aurora::after {
+  mask: linear-gradient(to bottom, black 40%, transparent 100%);
+}
+
+/* Ledger illustration: a quiet statement card, the page's one memorable object. */
+.specimen {
+  justify-self: end;
+  width: min(100%, 440px);
+  padding: var(--space-4);
+  border: 1px solid var(--border-strong);
+  border-radius: 28px;
+  background: color-mix(in oklch, var(--surface-1) 88%, transparent);
+  box-shadow: var(--shadow-2);
+  backdrop-filter: blur(8px);
+  rotate: -1.5deg;
+}
+
+.specimen__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.specimen__account {
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+  font-weight: 550;
+}
+
+.specimen__label {
+  margin-top: var(--space-4);
+  color: var(--fg-subtle);
+  font-size: var(--text-xs);
+}
+
+.specimen__figure {
+  display: flex;
+  align-items: baseline;
+  margin-top: var(--space-0-5);
+  font-family: var(--font-display);
+  font-size: 3.5rem;
+  font-weight: 400;
+  font-variation-settings: "opsz" 144;
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.specimen__symbol {
+  align-self: flex-start;
+  margin: 0.35rem 0.4rem 0 0;
+  color: var(--fg-muted);
+  font-family: var(--font-ui);
+  font-size: 1.125rem;
+  letter-spacing: 0;
+}
+
+.specimen__cents {
+  color: var(--fg-muted);
+  font-size: 1.75rem;
+}
+
+.specimen__rows {
+  display: grid;
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+
+.specimen__rows li {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  gap: var(--space-1-5);
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.specimen__date {
+  color: var(--fg-subtle);
+  font-variant-numeric: tabular-nums;
+}
+
+.specimen__desc {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.specimen__caption {
+  margin-top: var(--space-2);
+  color: var(--fg-subtle);
+  font-size: var(--text-xs);
+}
+
+.landing__promises {
+  display: grid;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: var(--space-10) var(--space-4);
+}
+
+.landing__promises h2 {
+  font-size: var(--text-xl);
+}
+
+.promise-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.promise {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border-strong);
+}
+
+.promise svg {
+  color: var(--accent-text);
+}
+
+.promise p {
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.landing__disclaimer {
+  max-width: 64ch;
+  color: var(--fg-subtle);
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 1024px) {
+  .landing__hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+    padding-top: calc(var(--space-10) + var(--space-4));
+  }
+
+  .specimen {
+    justify-self: start;
+    rotate: 0deg;
+  }
+
+  .promise-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .landing__bar,
+  .landing__promises {
+    padding-left: var(--space-2);
+    padding-right: var(--space-2);
+  }
+
+  .landing__hero {
+    padding: calc(var(--space-10) + var(--space-2)) var(--space-2) var(--space-6);
+  }
+
+  .specimen {
+    padding: var(--space-3);
+  }
+
+  .specimen__figure {
+    font-size: 2.75rem;
+  }
+
+  .promise-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .landing__actions .btn {
+    width: 100%;
+  }
+}
+
+/* ---------- Auth pages ---------- */
+
+.auth-page {
+  display: grid;
+  place-items: center;
+  min-height: 100svh;
+  padding: var(--space-3);
+}
