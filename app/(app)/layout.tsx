@@ -5,6 +5,7 @@ import { SignOutButton } from "@/components/auth/sign-out-button";
 import { AppShell } from "@/components/shell/app-shell";
 import { ToastProvider } from "@/components/ui/toast";
 import { getSession } from "@/lib/server/auth/session";
+import { listAccounts } from "@/lib/server/repos/accounts";
 import { parseTheme, THEME_COOKIE } from "@/lib/ui/theme";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
@@ -15,11 +16,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   }
   const jar = await cookies();
   const theme = parseTheme(jar.get(THEME_COOKIE)?.value);
-  const accounts = await session.db.account.findMany({
-    where: { userId: session.userId },
-    orderBy: { createdAt: "asc" },
-    select: { id: true, label: true, currencyCode: true },
-  });
+  const accounts = await listAccounts(session.db, session.userId);
   const preferred = jar.get("vantage-account")?.value;
   const active = accounts.find((a) => a.id === preferred) ?? accounts[0] ?? null;
 
