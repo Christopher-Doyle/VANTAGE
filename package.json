@@ -22,7 +22,8 @@
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "env:init": "node scripts/env-init.mjs"
   },
   "dependencies": {
     "next": "^16.5.1",
