@@ -19,6 +19,9 @@ import {
   addMonths,
   daysBetween,
   daysInMonth,
+  formatIsoDate,
+  formatYearMonth,
+  isYearMonth,
   type IsoDate,
   type YearMonth,
 } from "./dates";
@@ -464,7 +467,13 @@ function describeAssumptions(args: {
   asOf: IsoDate;
 }): Assumption[] {
   const { observations, recurring, scenario, warnings, asOf } = args;
-  const months = observations.map((o) => o.label).join(", ");
+  const months = observations
+    .map((o) =>
+      isYearMonth(o.label)
+        ? formatYearMonth(o.label)
+        : `${formatIsoDate(o.from)} to ${formatIsoDate(o.to)}`,
+    )
+    .join(", ");
   const list: Assumption[] = [
     {
       code: "baseline_median",
@@ -476,7 +485,7 @@ function describeAssumptions(args: {
     {
       code: "as_of",
       source: "history",
-      detail: `The projection starts after ${asOf}, the latest transaction date in this account.`,
+      detail: `The projection starts after ${formatIsoDate(asOf)}, the latest transaction date in this account.`,
     },
     {
       code: "band_range",
