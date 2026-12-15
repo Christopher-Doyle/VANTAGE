@@ -20,14 +20,20 @@ export function ThemeToggle({ initial, compact = false }: { initial: Theme; comp
       type="button"
       className="theme-toggle"
       onClick={toggle}
-      aria-label={`Switch to ${next} theme`}
+      // With a visible label, the accessible name must contain it (WCAG 2.5.3).
+      aria-label={compact ? `Switch to ${next} theme` : undefined}
       data-compact={compact || undefined}
     >
       <span className="theme-toggle__icons" aria-hidden="true">
         <Sun className="theme-toggle__icon" data-active={theme === "light"} strokeWidth={1.75} />
         <Moon className="theme-toggle__icon" data-active={theme === "dark"} strokeWidth={1.75} />
       </span>
-      {!compact && <span>{theme === "dark" ? "Dark" : "Light"} theme</span>}
+      {!compact && (
+        <span>
+          {theme === "dark" ? "Dark" : "Light"} theme
+          <span className="visually-hidden">: switch to {next}</span>
+        </span>
+      )}
     </button>
   );
 }
