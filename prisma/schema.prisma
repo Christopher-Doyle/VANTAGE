@@ -168,12 +168,14 @@ model TransactionSplit {
   categoryId    String?  @map("category_id") @db.Uuid
   amountMinor   BigInt   @map("amount_minor")
   note          String?  @db.VarChar(200)
+  /// Order the owner entered the splits in.
+  position      Int      @default(0) @db.SmallInt
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   transaction Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
   category    Category?   @relation(fields: [categoryId], references: [id], onDelete: SetNull)
 
-  @@index([transactionId])
+  @@index([transactionId, position])
   @@index([categoryId])
   @@map("transaction_split")
 }

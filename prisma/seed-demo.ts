@@ -85,7 +85,9 @@ async function main() {
           })),
         });
         await tx.transactionSplit.createMany({
-          data: rows.flatMap((t) => t.splits.map((s) => ({ ...s, transactionId: t.id }))),
+          data: rows.flatMap((t) =>
+            t.splits.map((s, position) => ({ ...s, transactionId: t.id, position })),
+          ),
         });
       }
       await tx.budget.createMany({
