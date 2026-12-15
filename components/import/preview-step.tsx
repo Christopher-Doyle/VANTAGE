@@ -112,7 +112,7 @@ export function PreviewStep({
             key: "amount",
             header: `Amount (${currency})`,
             align: "end",
-            cell: (r) => <Money minor={BigInt(r.amountMinor)} currency={currency} tone />,
+            cell: (r) => <Money minor={BigInt(r.amountMinor)} currency={currency} signed tone />,
           },
           { key: "status", header: "Status", cell: (r) => <StatusBadge row={r} /> },
         ]}

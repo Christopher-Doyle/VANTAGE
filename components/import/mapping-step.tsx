@@ -100,7 +100,7 @@ export function MappingStep({
     const minor = parseAmount(value, mapping.decimalSeparator);
     if (minor === null) return null;
     const signed = sign === -1n ? -(minor < 0n ? -minor : minor) : minor;
-    return formatMoney(mapping.invertSign ? -signed : signed, { currency });
+    return formatMoney(mapping.invertSign ? -signed : signed, { currency }).replace("-", "\u2212");
   };
 
   const columnSelect = (key: ColumnKey, label: string, optional = false, hint?: string) => (
