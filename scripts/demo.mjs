@@ -12,7 +12,7 @@ if (!existsSync(".env")) {
 process.loadEnvFile(".env");
 
 const node = process.execPath;
-const env = { ...process.env, DEMO_MODE: "true" };
+const env = { ...process.env, DEMO_MODE: "true", NEXT_TELEMETRY_DISABLED: "1" };
 const step = (label, command, args, extra = {}) => {
   console.log(`\n${label}`);
   const result = spawnSync(command, args, { stdio: "inherit", env: { ...env, ...extra } });

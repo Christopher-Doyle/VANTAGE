@@ -22,5 +22,6 @@ export function testEnv() {
     DEMO_MODE: "false",
     LOG_LEVEL: process.env.TEST_LOG_LEVEL || "warn",
     NEXT_DIST_DIR: ".next-test",
+    NEXT_TELEMETRY_DISABLED: "1",
   };
 }

@@ -15,7 +15,7 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/next.mjs dev",
-    "build": "next build",
+    "build": "node scripts/next.mjs build",
     "start": "node scripts/next.mjs start",
     "lint": "eslint . --max-warnings=0",
     "format": "prettier --write .",
