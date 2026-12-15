@@ -9,13 +9,15 @@ import { MIN_HISTORY_DAYS } from "@/lib/domain/forecast";
 export function ForecastTile({
   response,
   synthetic,
+  span = 7,
 }: {
   response: ForecastResponseJson;
   synthetic: boolean;
+  span?: 7 | 12;
 }) {
   const { account, result } = response;
   return (
-    <section className="tile forecast-tile" data-span="7" aria-label="Forecast, next 30 days">
+    <section className="tile forecast-tile" data-span={span} aria-label="Forecast, next 30 days">
       <div className="forecast-tile__head">
         <p className="projection-label">
           <Info size={16} strokeWidth={1.75} aria-hidden="true" />

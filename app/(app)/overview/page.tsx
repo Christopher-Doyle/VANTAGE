@@ -147,6 +147,10 @@ export default async function OverviewPage({
     });
   }
 
+  // A short alert list sits on its own full-width row instead of a tall, mostly empty tile
+  // beside the forecast.
+  const sideAlerts = Boolean(projection) && alerts.length > 1;
+
   return (
     <>
       {header}
@@ -184,9 +188,10 @@ export default async function OverviewPage({
           <ForecastTile
             response={jsonSafe(projection) as ForecastResponseJson}
             synthetic={session.isDemo}
+            span={sideAlerts ? 7 : 12}
           />
         )}
-        <AlertsTile alerts={alerts} span={projection ? 5 : 12} />
+        <AlertsTile alerts={alerts} span={sideAlerts ? 5 : 12} />
       </div>
     </>
   );
