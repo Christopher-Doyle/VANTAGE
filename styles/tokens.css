@@ -1,0 +1,168 @@
+/*
+ * VANTAGE design tokens — "Private Ledger".
+ *
+ * The base palette comes from the product specification, converted from sRGB hex to
+ * OKLCH (values rounded to 2 dp lightness / 4 dp chroma / 2 dp hue):
+ *   background #101827 → oklch(20.93% 0.0323 262.41)
+ *   foreground #EAF0F7 → oklch(95.26% 0.0114 252.09)
+ *   muted      #A6B2C4 → oklch(76.00% 0.0291 258.37)
+ *   success    #19A67E → oklch(64.61% 0.1269 167.33)
+ *   warning    #E5A63B → oklch(76.70% 0.1395 76.61)
+ *   danger     #D96767 → oklch(65.07% 0.1437 21.85)
+ *   accent     #3479CF → oklch(57.59% 0.1495 255.59)
+ *
+ * Contrast notes (WCAG 2.x relative luminance, measured against the darkest surface the
+ * colour sits on): foreground 15.5:1, muted 6.4:1, accent-text 6.1:1, success 4.9:1,
+ * warning 7.1:1, danger-text 5.8:1. Light theme: ink 14.6:1, muted 6.4:1, accent 5.6:1,
+ * success 5.7:1, warning 5.4:1, danger 5.7:1. Category hues reach >= 3:1 (non-text) on
+ * every surface in both themes.
+ */
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Canvas and surfaces step lighter for depth: shadows barely read on dark. */
+  --canvas: oklch(20.93% 0.0323 262.41);
+  --surface-1: oklch(23.93% 0.0323 262.41);
+  --surface-2: oklch(26.93% 0.031 262);
+  --surface-3: oklch(29.93% 0.03 262);
+  --surface-sunken: oklch(18.5% 0.03 262.41);
+  --overlay: oklch(12% 0.03 262 / 0.62);
+
+  --fg: oklch(95.26% 0.0114 252.09);
+  --fg-muted: oklch(76% 0.0291 258.37);
+  --fg-subtle: oklch(66% 0.026 258);
+  --fg-on-accent: oklch(99% 0 0);
+
+  --accent: oklch(57.59% 0.1495 255.59);
+  --accent-strong: oklch(52% 0.15 256);
+  --accent-text: oklch(72% 0.12 255);
+  --accent-soft: oklch(57.59% 0.1495 255.59 / 0.16);
+
+  --success: oklch(64.61% 0.1269 167.33);
+  --success-text: oklch(72% 0.12 167);
+  --success-soft: oklch(64.61% 0.1269 167.33 / 0.16);
+  --warning: oklch(76.7% 0.1395 76.61);
+  --warning-text: oklch(80% 0.13 77);
+  --warning-soft: oklch(76.7% 0.1395 76.61 / 0.16);
+  --danger: oklch(65.07% 0.1437 21.85);
+  --danger-text: oklch(72% 0.12 22);
+  --danger-soft: oklch(65.07% 0.1437 21.85 / 0.16);
+
+  /* Alpha borders, never solid hex. */
+  --border: oklch(95% 0.02 255 / 0.1);
+  --border-strong: oklch(95% 0.02 255 / 0.18);
+  --focus-ring: oklch(78% 0.13 255);
+
+  --shadow-1: 0 1px 0 oklch(100% 0 0 / 0.04) inset, 0 1px 2px oklch(0% 0 0 / 0.3);
+  --shadow-2: 0 1px 0 oklch(100% 0 0 / 0.05) inset, 0 12px 32px -12px oklch(0% 0 0 / 0.55);
+
+  --grain-opacity: 0.035;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* Soft mint-white canvas, white cards, ink-navy text. */
+  --canvas: oklch(97.6% 0.011 170);
+  --surface-1: oklch(100% 0 0);
+  --surface-2: oklch(98.6% 0.006 200);
+  --surface-3: oklch(96.4% 0.01 210);
+  --surface-sunken: oklch(95.4% 0.012 180);
+  --overlay: oklch(25% 0.04 262 / 0.36);
+
+  --fg: oklch(26% 0.045 262);
+  --fg-muted: oklch(47% 0.03 258);
+  --fg-subtle: oklch(54% 0.028 258);
+  --fg-on-accent: oklch(99% 0 0);
+
+  --accent: oklch(52% 0.15 256);
+  --accent-strong: oklch(47% 0.15 257);
+  --accent-text: oklch(50% 0.15 256);
+  --accent-soft: oklch(52% 0.15 256 / 0.1);
+
+  --success: oklch(56% 0.115 167);
+  --success-text: oklch(50% 0.105 167);
+  --success-soft: oklch(56% 0.115 167 / 0.12);
+  --warning: oklch(70% 0.14 72);
+  --warning-text: oklch(53% 0.115 70);
+  --warning-soft: oklch(70% 0.14 72 / 0.16);
+  --danger: oklch(58% 0.16 24);
+  --danger-text: oklch(53% 0.16 24);
+  --danger-soft: oklch(58% 0.16 24 / 0.1);
+
+  --border: oklch(30% 0.04 262 / 0.11);
+  --border-strong: oklch(30% 0.04 262 / 0.2);
+  --focus-ring: oklch(52% 0.15 256);
+
+  --shadow-1: 0 1px 2px oklch(30% 0.04 262 / 0.06);
+  --shadow-2: 0 1px 2px oklch(30% 0.04 262 / 0.05), 0 16px 36px -18px oklch(30% 0.05 262 / 0.22);
+
+  --grain-opacity: 0.025;
+}
+
+:root {
+  /* Category palette: ten hues at equal OKLCH lightness and chroma so no category
+   * outweighs another. Valid as non-text fills on both themes (>= 3:1). */
+  --cat-0: oklch(63% 0.105 20);
+  --cat-1: oklch(63% 0.105 56);
+  --cat-2: oklch(63% 0.105 92);
+  --cat-3: oklch(63% 0.105 128);
+  --cat-4: oklch(63% 0.105 164);
+  --cat-5: oklch(63% 0.105 200);
+  --cat-6: oklch(63% 0.105 236);
+  --cat-7: oklch(63% 0.105 272);
+  --cat-8: oklch(63% 0.105 308);
+  --cat-9: oklch(63% 0.105 344);
+
+  /* Type */
+  --font-display: "Fraunces Variable", "Iowan Old Style", Georgia, serif;
+  --font-ui: "Inter Variable", "Segoe UI", system-ui, sans-serif;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.9375rem;
+  --text-md: 1.0625rem;
+  --text-lg: 1.375rem;
+  --text-xl: 1.875rem;
+  --text-2xl: 2.5rem;
+  --text-hero: clamp(2.75rem, 2rem + 2.6vw, 4.25rem);
+
+  /* 8 px grid */
+  --space-0-5: 4px;
+  --space-1: 8px;
+  --space-1-5: 12px;
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-4: 32px;
+  --space-5: 40px;
+  --space-6: 48px;
+  --space-8: 64px;
+  --space-10: 80px;
+
+  /* Radii: cards 20 px; inner elements are concentric (outer - padding). */
+  --radius-card: 20px;
+  --card-padding: 24px;
+  --radius-inner: 12px;
+  --radius-control: 10px;
+  --radius-pill: 999px;
+
+  --content-max: 1440px;
+  --sidebar-width: 248px;
+  --sidebar-collapsed: 72px;
+  --topbar-height: 64px;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+  --duration-slow: 250ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-base: 0ms;
+    --duration-slow: 0ms;
+  }
+}
