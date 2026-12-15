@@ -113,3 +113,12 @@ export function formatMonthName(value: YearMonth): string {
 export function formatIsoDate(value: IsoDate): string {
   return dayFormatter.format(fromIsoDate(value));
 }
+
+/**
+ * Day and month, e.g. "5 Dec", for date axes where the year is clear from context. Built
+ * from the parts because en-ZA pads the day to two digits even when asked not to.
+ */
+export function formatDayMonth(value: IsoDate): string {
+  if (!isIsoDate(value)) throw new RangeError(`Invalid date: ${String(value).slice(0, 20)}`);
+  return `${Number(value.slice(8, 10))} ${formatMonthName(value.slice(0, 7))}`;
+}
