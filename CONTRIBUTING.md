@@ -13,7 +13,7 @@ so issues and small pull requests are the best way to help.
 ## Workflow
 
 1. `npm ci`, then `npm run env:init` to create a local `.env`.
-2. `docker compose up -d db` and `npm run db:migrate`.
+2. `npm run db:up` and `npm run db:migrate`.
 3. Make your change with tests. Every behaviour change references a requirement ID
    (for example `VA-F03`) in its test name.
 4. Run `npm run lint`, `npm run typecheck`, `npm test` and, for UI changes,
