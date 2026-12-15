@@ -127,6 +127,15 @@ describe("formula-injection neutralisation (export safety)", () => {
     expect(neutraliseFormula("\rCR")).toBe("'\rCR");
   });
 
+  it("neutralises formulas that follow a separator inside the text", () => {
+    expect(neutraliseFormula('SHOP;=HYPERLINK("x");')).toBe('SHOP;\'=HYPERLINK("x");');
+    expect(neutraliseFormula("A; @SUM(B1)")).toBe("A; '@SUM(B1)");
+    expect(neutraliseFormula("A|+1+1")).toBe("A|'+1+1");
+    expect(neutraliseFormula("A\t-2")).toBe("A\t'-2");
+    expect(neutraliseFormula("=A;=B")).toBe("'=A;'=B");
+    expect(neutraliseFormula("Rent; December")).toBe("Rent; December");
+  });
+
   it("leaves signed numbers and ordinary text untouched", () => {
     expect(neutraliseFormula("-123.45")).toBe("-123.45");
     expect(neutraliseFormula("+10")).toBe("+10");

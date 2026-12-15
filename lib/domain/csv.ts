@@ -258,16 +258,20 @@ function isPlainNumber(value: string): boolean {
   return digits > 0 && value[value.length - 1] !== ".";
 }
 
+// A separator a spreadsheet might split on (semicolon is the list separator in comma-decimal
+// locales such as en-ZA), optional spaces, then a formula trigger.
+const INNER_TRIGGER = /([;,|\t\r\n] *)([=+\-@])/g;
+
 /**
- * Neutralises spreadsheet formula injection: a cell that starts with = + - @ tab or CR is
- * prefixed with an apostrophe, unless it is a plain signed number such as "-123.45", which
- * must stay numeric.
+ * Neutralises spreadsheet formula injection. A plain signed number such as "-123.45" is
+ * left alone so it stays numeric. Any other cell that starts with = + - @ tab or CR is
+ * prefixed with an apostrophe, and so is every = + - @ that follows a separator inside
+ * the text, in case a spreadsheet splits the cell there (for example on ";").
  */
 export function neutraliseFormula(value: string): string {
-  if (value.length === 0) return value;
-  if (!FORMULA_TRIGGERS.has(value[0]!)) return value;
-  if (isPlainNumber(value)) return value;
-  return `'${value}`;
+  if (value.length === 0 || isPlainNumber(value)) return value;
+  const inner = value.replace(INNER_TRIGGER, "$1'$2");
+  return FORMULA_TRIGGERS.has(inner[0]!) ? `'${inner}` : inner;
 }
 
 /** One CSV cell: formula-neutralised, then quoted when it contains a delimiter, quote or newline. */
