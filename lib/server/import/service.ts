@@ -12,7 +12,7 @@ import {
   type ExistingTransaction,
   type ImportPlan,
 } from "@/lib/domain/import-plan";
-import { categorise, matcherSchema, type Rule } from "@/lib/domain/rules";
+import { categorise } from "@/lib/domain/rules";
 import {
   mappingSchema,
   normaliseRows,
@@ -27,6 +27,7 @@ import { audit } from "../audit";
 import type { Db } from "../db";
 import { ApiError, errors, zodFields } from "../http";
 import { requireAccount } from "../repos/accounts";
+import { loadRules } from "../repos/rules";
 
 /** Multipart overhead allowance on top of the 10 MB file limit. */
 export const MAX_REQUEST_BYTES = MAX_UPLOAD_BYTES + 256 * 1024;
@@ -313,24 +314,6 @@ export type CommitOutcome = {
   };
   replayed: boolean;
 };
-
-async function loadRules(db: Client, userId: string): Promise<Rule[]> {
-  const rows = await db.categorisationRule.findMany({ where: { userId, enabled: true } });
-  const rules: Rule[] = [];
-  for (const r of rows) {
-    const matcher = matcherSchema.safeParse(r.matcherJson);
-    if (matcher.success) {
-      rules.push({
-        id: r.id,
-        priority: r.priority,
-        enabled: r.enabled,
-        categoryId: r.categoryId,
-        matcher: matcher.data,
-      });
-    }
-  }
-  return rules;
-}
 
 function outcomeFromBatch(batch: {
   id: string;
