@@ -62,7 +62,7 @@ export function toIsoDate(date: Date): IsoDate {
 }
 
 export function fromIsoDate(value: IsoDate): Date {
-  if (!isIsoDate(value)) throw new RangeError(`Invalid date: ${value.slice(0, 20)}`);
+  if (!isIsoDate(value)) throw new RangeError(`Invalid date: ${String(value).slice(0, 20)}`);
   return new Date(`${value}T00:00:00.000Z`);
 }
 

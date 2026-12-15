@@ -1,0 +1,339 @@
+/* ---------- App shell ---------- */
+
+.app-shell {
+  display: grid;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  min-height: 100dvh;
+}
+
+.app-shell[data-collapsed] {
+  grid-template-columns: var(--sidebar-collapsed) minmax(0, 1fr);
+}
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  height: 100dvh;
+  padding: var(--space-2) var(--space-1-5);
+  border-right: 1px solid var(--border);
+  background: color-mix(in oklch, var(--canvas) 70%, var(--surface-1));
+}
+
+.sidebar__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  min-height: 48px;
+  padding-left: var(--space-1);
+}
+
+.app-shell[data-collapsed] .sidebar__top {
+  flex-direction: column;
+  padding-left: 0;
+}
+
+.sidebar__brand {
+  color: var(--fg);
+  text-decoration: none;
+  border-radius: 8px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand__mark {
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+
+.brand__name {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 500;
+  font-variation-settings: "opsz" 48;
+  letter-spacing: -0.01em;
+}
+
+.nav-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nav-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-height: 40px;
+  padding: 0 var(--space-1-5);
+  border-radius: var(--radius-control);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-decoration: none;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.nav-link:hover {
+  background: var(--surface-2);
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.nav-link[aria-current="page"] {
+  background: var(--surface-3);
+  color: var(--fg);
+  box-shadow: inset 2px 0 0 var(--accent-text);
+}
+
+.app-shell[data-collapsed] .nav-link {
+  justify-content: center;
+  padding: 0;
+}
+
+.app-shell[data-collapsed] .sidebar .nav-link__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.sidebar__footer {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: auto;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+}
+
+.sidebar__user {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  padding-left: var(--space-1-5);
+  color: var(--fg-subtle);
+  font-size: var(--text-xs);
+}
+
+.sidebar__user[data-compact] {
+  justify-content: center;
+  padding-left: 0;
+}
+
+.sidebar__user-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-switcher {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 40px;
+  padding: 0 var(--space-1-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-1);
+  color: var(--fg-muted);
+}
+
+.account-switcher select {
+  flex: 1;
+  min-width: 0;
+  appearance: none;
+  padding-right: 18px;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.account-switcher select:focus-visible {
+  outline: none;
+}
+
+.account-switcher:focus-within {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.account-switcher__chevron {
+  position: absolute;
+  right: 10px;
+  pointer-events: none;
+}
+
+.account-switcher[data-collapsed] {
+  justify-content: center;
+  padding: 0;
+}
+
+.account-switcher[data-collapsed] select {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+
+.account-switcher[data-collapsed] .account-switcher__chevron {
+  display: none;
+}
+
+.account-switcher__empty {
+  color: var(--fg-subtle);
+  font-size: var(--text-xs);
+}
+
+.app-shell__main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--topbar-height);
+  padding: 0 var(--space-4);
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in oklch, var(--canvas) 86%, transparent);
+  backdrop-filter: blur(10px);
+}
+
+.topbar__menu {
+  display: none;
+}
+
+.topbar__slot {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.topbar__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+
+.month-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface-1);
+}
+
+.month-picker .icon-button {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-pill);
+}
+
+.month-picker .icon-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.month-picker__label {
+  min-width: 132px;
+  font-size: var(--text-sm);
+  font-weight: 550;
+  text-align: center;
+}
+
+.page {
+  width: 100%;
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: var(--space-4);
+  outline: none;
+}
+
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.page-header__intro {
+  display: grid;
+  gap: var(--space-1);
+  max-width: 68ch;
+}
+
+.page-header__lede {
+  color: var(--fg-muted);
+}
+
+.nav-drawer {
+  width: min(86vw, 320px);
+}
+
+.nav-drawer .drawer__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+@media (max-width: 900px) {
+  .app-shell,
+  .app-shell[data-collapsed] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sidebar {
+    display: none;
+  }
+
+  .topbar {
+    padding: 0 var(--space-2);
+    gap: var(--space-1);
+  }
+
+  .topbar__menu {
+    display: inline-grid;
+  }
+
+  .page {
+    padding: var(--space-2);
+  }
+
+  .month-picker__label {
+    min-width: 0;
+    padding: 0 var(--space-0-5);
+  }
+}
+
+@media (max-width: 520px) {
+  .topbar__actions .badge {
+    display: none;
+  }
+}
