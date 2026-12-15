@@ -1,42 +1,11 @@
 import { join } from "node:path";
-import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { ownerQuery, resetOwnerDb } from "../helpers/db";
-import { TEST_OWNER } from "../helpers/fixtures";
+import { expectNoSeriousA11yViolations, signIn, tabTo } from "../helpers/ui";
 
 test.describe.configure({ mode: "serial" });
 
 const HUNDRED = join(process.cwd(), "fixtures", "csv", "synthetic-zar-100-rows.csv");
-
-async function signIn(page: Page) {
-  let response = await page.request.post("/api/auth/setup", { data: TEST_OWNER });
-  if (response.status() === 409) {
-    response = await page.request.post("/api/auth/sign-in", {
-      data: { email: TEST_OWNER.email, password: TEST_OWNER.password },
-    });
-  }
-  expect(response.ok()).toBe(true);
-}
-
-/** Presses Tab until the focused element has the given accessible name. */
-async function tabTo(page: Page, name: string | RegExp) {
-  for (let i = 0; i < 60; i += 1) {
-    await page.keyboard.press("Tab");
-    const focused = page.locator(":focus");
-    const label =
-      (await focused.getAttribute("aria-label")) ?? (await focused.innerText().catch(() => ""));
-    if (typeof name === "string" ? label.trim() === name : name.test(label.trim())) return;
-  }
-  throw new Error(`could not reach "${String(name)}" with the keyboard`);
-}
-
-async function expectNoSeriousA11yViolations(page: Page) {
-  const results = await new AxeBuilder({ page }).analyze();
-  const serious = results.violations.filter(
-    (v) => v.impact === "serious" || v.impact === "critical",
-  );
-  expect(serious.map((v) => `${v.id}: ${v.nodes.length}`)).toEqual([]);
-}
 
 test.beforeAll(async () => {
   await resetOwnerDb();
