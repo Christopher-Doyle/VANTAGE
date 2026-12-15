@@ -584,9 +584,12 @@ input[type="radio"] {
   vertical-align: 0.95em;
 }
 
+/* The minus must read at a glance, not only through colour. */
 .hero-figure__sign {
-  margin-right: 0.02em;
+  margin-right: 0.06em;
   color: inherit;
+  font-size: 0.62em;
+  vertical-align: 0.18em;
 }
 
 .hero-figure__fraction {
@@ -1038,4 +1041,70 @@ input[type="radio"] {
    so it must not be a focus target or a scrollable region. */
 .visually-hidden .table-scroll {
   overflow: visible;
+}
+
+/* ---------- Visual QA refinements ---------- */
+
+/* Long chart tables (90 forecast days) scroll inside the frame instead of stretching the
+   page and every tile beside them. The header row is already sticky. */
+.chart-frame__table .table-scroll {
+  max-height: 22rem;
+  overflow: auto;
+}
+
+/* The caption sits inside the scroll box, which would clip the first letter's edge. */
+.data-table__caption {
+  padding-inline-start: 2px;
+}
+
+/* Dates in any table stay on one line. */
+.data-table td:first-child,
+.data-table tbody th:first-child {
+  white-space: nowrap;
+}
+
+/* The rounded scroll box clips bottom borders at its corners; the last row needs none. */
+.data-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+/* Edge shadows hint that a wide table scrolls sideways. The covers move with the content
+   (local) and hide the shadow once an edge is reached. */
+.table-scroll {
+  background:
+    linear-gradient(to right, var(--surface-1) 30%, transparent) left / 24px 100% no-repeat local,
+    linear-gradient(to left, var(--surface-1) 30%, transparent) right / 24px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, oklch(0% 0 0 / 0.22), transparent) left / 10px 100%
+      no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, oklch(0% 0 0 / 0.22), transparent) right / 10px 100%
+      no-repeat scroll;
+}
+
+/* Group labels line up with ordinary field labels. */
+fieldset > legend {
+  margin: 0 0 6px;
+  padding: 0;
+  font-size: var(--text-sm);
+  font-weight: 550;
+}
+
+/* Comfortable tap targets on phones. */
+@media (max-width: 760px) {
+  .icon-button,
+  .month-picker .icon-button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .chip-button,
+  .segmented span {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+  }
+
+  .tile__link {
+    display: inline-block;
+    padding-block: 10px;
+  }
 }
