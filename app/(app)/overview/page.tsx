@@ -1,10 +1,13 @@
+import { randomUUID } from "node:crypto";
 import { FileUp } from "lucide-react";
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/page/page-header";
+import type { ForecastResponseJson } from "@/components/forecast/types";
 import { AlertsTile, type Alert } from "@/components/overview/alerts-tile";
 import { BudgetSnapshot, type SnapshotLine } from "@/components/overview/budget-snapshot";
 import { CashflowTrend, type TrendMonth } from "@/components/overview/cashflow-trend";
 import { CategoryRanking } from "@/components/overview/category-ranking";
+import { ForecastTile } from "@/components/overview/forecast-tile";
 import { NetCashflowTile } from "@/components/overview/net-cashflow-tile";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -19,6 +22,7 @@ import {
 import { jsonSafe } from "@/lib/server/http";
 import { getPageContext } from "@/lib/server/page-context";
 import { getBudgets } from "@/lib/server/repos/budgets";
+import { runForecast } from "@/lib/server/repos/forecasts";
 import { listCategories } from "@/lib/server/repos/categories";
 import { getSummary } from "@/lib/server/repos/summary";
 
@@ -29,11 +33,24 @@ export default async function OverviewPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { session, month } = await getPageContext(await searchParams, "/overview");
-  const [summary, budgets, categories] = await Promise.all([
+  const { session, month, account } = await getPageContext(await searchParams, "/overview");
+  const [summary, budgets, categories, projection] = await Promise.all([
     getSummary(session.db, session.userId, month),
     getBudgets(session.db, session.userId, month),
     listCategories(session.db, session.userId),
+    account
+      ? runForecast({
+          db: session.db,
+          userId: session.userId,
+          body: {
+            accountId: account.id,
+            horizonDays: 30,
+            scenario: { incomePct: 0, expensesPct: 0, categoryPct: {} },
+            save: false,
+          },
+          correlationId: randomUUID(),
+        })
+      : null,
   ]);
   const { current, currency } = summary;
   const header = (
@@ -163,7 +180,13 @@ export default async function OverviewPage({
           uncategorisedCount={current.uncategorisedCount}
         />
         <BudgetSnapshot lines={snapshot} currency={currency} month={month} />
-        <AlertsTile alerts={alerts} />
+        {projection && (
+          <ForecastTile
+            response={jsonSafe(projection) as ForecastResponseJson}
+            synthetic={session.isDemo}
+          />
+        )}
+        <AlertsTile alerts={alerts} span={projection ? 5 : 12} />
       </div>
     </>
   );

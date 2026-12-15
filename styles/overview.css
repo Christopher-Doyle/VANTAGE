@@ -303,3 +303,20 @@
   color: var(--fg-muted);
   font-size: var(--text-sm);
 }
+
+.forecast-tile__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+}
+
+.forecast-tile__empty {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.forecast-tile__empty p {
+  margin: 0;
+}

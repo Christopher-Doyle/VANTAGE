@@ -13,7 +13,7 @@ export type Alert = {
 const ICONS = { danger: CircleAlert, warning: TriangleAlert, info: Info } as const;
 
 /** Things worth acting on this month, most serious first. */
-export function AlertsTile({ alerts, span = 12 }: { alerts: Alert[]; span?: 4 | 12 }) {
+export function AlertsTile({ alerts, span = 12 }: { alerts: Alert[]; span?: 5 | 12 }) {
   return (
     <section className="tile" data-span={span} aria-labelledby="alerts-title">
       <header className="tile__header">
