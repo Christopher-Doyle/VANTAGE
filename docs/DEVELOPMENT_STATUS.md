@@ -1,6 +1,6 @@
 # Development status
 
-Last updated: 2026-12-15 · Current milestone: **M0 — foundations**
+Last updated: 2026-12-15 · Current milestone: **M5 — CSV import**
 
 Status vocabulary: _implemented_ means code exists; _tested_ means automated tests
 pass; _verified_ means it was exercised end to end in the running app.
@@ -22,12 +22,12 @@ pass; _verified_ means it was exercised end to end in the running app.
 
 | #   | Milestone                                  | State       |
 | --- | ------------------------------------------ | ----------- |
-| M0  | Foundations, toolchain, CI skeleton        | in progress |
-| M1  | Design system and app shell                | planned     |
-| M2  | Schema, migrations, seed, health endpoints | planned     |
-| M3  | Authentication and demo session            | planned     |
-| M4  | Domain logic                               | planned     |
-| M5  | CSV import                                 | planned     |
+| M0  | Foundations, toolchain, CI skeleton        | done        |
+| M1  | Design system and app shell                | done        |
+| M2  | Schema, migrations, seed, health endpoints | done        |
+| M3  | Authentication and demo session            | done        |
+| M4  | Domain logic                               | done        |
+| M5  | CSV import                                 | in progress |
 | M6  | Transactions                               | planned     |
 | M7  | Budgets and overview                       | planned     |
 | M8  | Forecast                                   | planned     |
@@ -37,9 +37,10 @@ pass; _verified_ means it was exercised end to end in the running app.
 
 ## Test results
 
-| Suite | Command             | Result             |
-| ----- | ------------------- | ------------------ |
-| Unit  | `npm run test:unit` | 4 passed, 0 failed |
+| Suite                  | Command                    | Result                                          |
+| ---------------------- | -------------------------- | ----------------------------------------------- |
+| Unit and property      | `npm test`                 | 167 passed, 0 failed (21 files)                 |
+| Integration (Postgres) | `npm run test:integration` | 16 passed, 0 failed (auth, sessions, demo, CSP) |
 
 ## Blockers and open items
 
