@@ -1,0 +1,2621 @@
+openapi: 3.1.0
+info:
+  title: Vantage API
+  version: "1.0.0"
+  description: |
+    HTTP API that serves the Vantage app's own pages on 127.0.0.1. It uses cookie sessions:
+    the owner session cookie is `vantage_session` and the synthetic demo session cookie is
+    `vantage_demo`. Money amounts are integer minor units (cents) written as strings
+    (for example `"-12550"` is -125.50); dates are ISO strings (`YYYY-MM-DD`, or full
+    date-times where noted).
+
+    Access levels used by the operations:
+    * `public` - no session needed.
+    * `session` - an owner session or a demo session.
+    * `owner` - owner session only; a demo session receives 403.
+
+    Requests whose Host header is not `127.0.0.1`, `localhost`, `[::1]`, `APP_HOST` or the host
+    of `PUBLIC_ORIGIN` are refused with a plain-text 421 before reaching any operation.
+
+    Rules that apply to every `/api/*` operation:
+    * Every response carries an `x-correlation-id` header and `Cache-Control: no-store`.
+    * Every POST, PUT, PATCH and DELETE must be same-origin (the `Origin` header, or failing
+      that `Sec-Fetch-Site: same-origin`); otherwise the response is 403.
+    * Every POST, PUT, PATCH and DELETE on a `session` or `owner` operation must also send the
+      per-session token in the `x-csrf-token` header (returned by sign-in, setup and
+      `GET /api/auth/session`); otherwise the response is 403.
+    * A missing or expired session on a `session` or `owner` operation gives 401.
+    * Errors use the shared `ErrorResponse` body. Unknown request fields are rejected with 400
+      on the endpoints whose request schemas are strict.
+    * Unexpected server errors give 500 with code `internal_error`. A database unique-constraint
+      race gives 409 with code `conflict`, and a record removed concurrently gives 404.
+servers:
+  - url: http://127.0.0.1:4310
+tags:
+  - name: auth
+    description: Owner setup, sign-in and sign-out, and the current session.
+  - name: import
+    description: Statement (CSV) import preview and commit.
+  - name: transactions
+    description: The ledger, recategorising and splitting.
+  - name: categories
+    description: Spending, income and transfer categories.
+  - name: rules
+    description: Categorisation rules.
+  - name: budgets
+    description: Monthly budgets per spending category.
+  - name: summary
+    description: Month totals and trend.
+  - name: forecast
+    description: Balance projections.
+  - name: recurring
+    description: Scheduled recurring items used by forecasts.
+  - name: data
+    description: Export and deletion of everything the owner has stored.
+  - name: health
+    description: Liveness and readiness.
+  - name: demo
+    description: Entering the synthetic demo.
+
+paths:
+  /api/auth/session:
+    get:
+      operationId: getSession
+      tags: [auth]
+      summary: Current session
+      description: Access `session`. Returns the signed-in email, whether it is the demo, and the CSRF token to send on state-changing requests.
+      security:
+        - ownerSession: []
+        - demoSession: []
+      responses:
+        "200":
+          description: The current session.
+          headers:
+            x-correlation-id: { $ref: "#/components/headers/CorrelationId" }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionInfo"
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /api/auth/setup:
+    post:
+      operationId: setupOwner
+      tags: [auth]
+      summary: Create the owner profile (first run only)
+      description: |
+        Access `public`. Creates the single owner profile, a first account and starter
+        categories, then signs the owner in (sets the `vantage_session` cookie). Disabled in
+        demo mode (403). Request bodies larger than 16384 bytes are refused with 413.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetupRequest"
+      responses:
+        "201":
+          description: Owner created and signed in.
+          headers:
+            x-correlation-id: { $ref: "#/components/headers/CorrelationId" }
+            Set-Cookie: { $ref: "#/components/headers/SetOwnerSessionCookie" }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignInResponse"
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: An owner profile already exists (code `owner_exists`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /api/auth/sign-in:
+    post:
+      operationId: signIn
+      tags: [auth]
+      summary: Sign in as the owner
+      description: |
+        Access `public`. Sets the `vantage_session` cookie. Disabled in demo mode (403).
+        Failed attempts are throttled with an increasing delay (429 with `Retry-After`).
+        Request bodies larger than 16384 bytes are refused with 413.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignInRequest"
+      responses:
+        "200":
+          description: Signed in.
+          headers:
+            x-correlation-id: { $ref: "#/components/headers/CorrelationId" }
+            Set-Cookie: { $ref: "#/components/headers/SetOwnerSessionCookie" }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignInResponse"
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401":
+          description: Email or password is incorrect (code `invalid_credentials`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /api/auth/sign-out:
+    post:
+      operationId: signOut
+      tags: [auth]
+      summary: Sign out
+      description: Access `session`. Ends the current session and clears its cookie.
+      security:
+        - ownerSession: []
+          csrfToken: []
+        - demoSession: []
+          csrfToken: []
+      responses:
+        "204":
+          description: Signed out.
+          headers:
+            x-correlation-id: { $ref: "#/components/headers/CorrelationId" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /api/account:
+    delete:
+      operationId: deleteAccountData
+      tags: [data]
+      summary: Permanently delete the owner profile and all stored data
+      description: |
+        Access `owner`. Requires the typed confirmation phrase and the current password. On
+        success the owner session cookie is cleared and the counts of what was deleted are
+        returned. Wrong passwords count towards the same throttle as sign-in. Request bodies
+        larger than 4096 bytes are refused with 413.
+      security:
+        - ownerSession: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeleteAccountRequest"
+      responses:
+        "200":
+          description: Everything was deleted.
+          headers:
+            x-correlation-id: { $ref: "#/components/headers/CorrelationId" }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deleted]
+                properties:
+                  deleted:
+                    $ref: "#/components/schemas/DataCounts"
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401":
+          description: Not signed in, or the password is not correct (code `invalid_password`, with a `fields` entry for `password`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "422":
+          description: The confirmation phrase did not match (code `confirmation_mismatch`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /api/export:
+    get:
+      operationId: exportData
+      tags: [data]
+      summary: Download everything stored, as JSON or CSV
+      description: |
+        Access `session`. `json` is the complete export; `csv` is the ledger with one row per
+        split. The demo exports its own synthetic data. The response is an attachment named
+        `vantage-export-<date>.<format>` (`vantage-demo-export-<date>.<format>` for the demo).
+      security:
+        - ownerSession: []
+        - demoSession: []
+      parameters:
+        - name: format
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [json, csv]
+      responses:
+        "200":
+          description: The export file.
+          headers:
+            x-correlation-id: { $ref: "#/components/headers/CorrelationId" }
+            Content-Disposition:
+              description: Attachment with the file name.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JsonExport"
+            text/csv:
+              schema:
+                type: string
+                description: |
+                  Header row `date,account,currency,description,amount,split,split_amount,category,category_type,note,transaction_id`,
+                  then one row per split. Amounts are decimal numbers with a dot.
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /api/categories:
+    get:
+      operationId: listCategories
+      tags: [categories]
+      summary: List categories
+      description: Access `session`. Ordered by type, then name.
+      security:
+        - ownerSession: []
+        - demoSession: []
+      responses:
+        "200":
+          description: The categories.
+          headers:
+            x-correlation-id: { $ref: "#/components/headers/CorrelationId" }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Category"
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /api/transactions:
+    get:
+      operationId: listTransactions
+      tags: [transactions]
+      summary: List an account's transactions
+      description: Access `session`. Cursor-paginated, newest first (posted date descending, then id descending). Unknown query parameters are rejected with 400.
+      security:
+        - ownerSession: []
+        - demoSession: []
+      parameters:
+        - name: accountId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: month
+          in: query
+          required: false
+          description: Only transactions posted in this month.
+          schema:
+            $ref: "#/components/schemas/YearMonth"
+        - name: q
+          in: query
+          required: false
+          description: Text to find in the cleaned description.
+          schema:
+            type: string
+            maxLength: 100
+        - name: category
+          in: query
+          required: false
+          description: A category id, or `uncategorised`.
+          schema:
+            oneOf:
+              - type: string
+                format: uuid
+              - type: string
+                const: uncategorised
+        - name: kind
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [income, expense, transfer]
+        - name: cursor
+          in: query
+          required: false
+          description: The `nextCursor` of the previous page.
+          schema:
+            type: string
+            maxLength: 200
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        "200":
+          description: A page of transactions.
+          headers:
+            x-correlation-id: { $ref: "#/components/headers/CorrelationId" }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Transaction"
+                  nextCursor:
+                    type:
+                      - string
+                      - "null"
+                    description: Null when there is no further page.
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /api/transactions/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getTransaction
+      tags: [transactions]
+      summary: Get one transaction
+      description: Access `session`. The `ETag` header (`"v<version>"`) is the value to send as `If-Match` when patching.
+      security:
+        - ownerSession: []
+        - demoSession: []
+      responses:
+        "200":
+          description: The transaction.
+          headers:
+            x-correlation-id: { $ref: "#/components/headers/CorrelationId" }
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transaction"
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalError" }
+    patch:
+      operationId: updateTransaction
+      tags: [transactions]
+      summary: Recategorise or split a transaction
+      description: |
+        Access `owner`. Send exactly one of `categoryId` (one split for the whole amount) or
+        `splits`. `If-Match` is required; a missing or malformed value is a 400, and a stale
+        version is a 409 (code `version_conflict`). Splits must each have the same sign as the
+        transaction and add up to its amount exactly (otherwise 422 `invalid_splits`).
+        Request bodies larger than 32768 bytes are refused with 413.
+      security:
+        - ownerSession: []
+          csrfToken: []
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          description: The ETag from the last read, for example `"v1"` (a `W/` prefix is accepted).
+          schema:
+            type: string
+            pattern: '^(W/)?"v[0-9]{1,9}"$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatchTransactionRequest"
+      responses:
+        "200":
+          description: The updated transaction.
+          headers:
+            x-correlation-id: { $ref: "#/components/headers/CorrelationId" }
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transaction"
+        "400":
+          description: Validation failed, or the If-Match header is missing or malformed (code `bad_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: The transaction changed since it was read (code `version_conflict`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "422":
+          description: The splits are not valid (code `invalid_splits`, with a `fields` entry per problem).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /api/import/preview:
+    post:
+      operationId: previewImport
+      tags: [import]
+      summary: Parse an uploaded statement and plan the import
+      description: |
+        Access `session`. Nothing is stored. Send `multipart/form-data` with one file in the
+        field `file` and text fields `accountId` and optionally `mapping` (a JSON string).
+        A field sent twice, or more than one file, is a 400. The request body is limited to
+        10747904 bytes (a 10 MiB file plus multipart overhead); a demo session is limited to
+        1114112 bytes. Larger bodies are refused with 413.
+      security:
+        - ownerSession: []
+          csrfToken: []
+        - demoSession: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/ImportPreviewRequest"
+            encoding:
+              file:
+                contentType: application/octet-stream, text/csv
+      responses:
+        "200":
+          description: Suggested mapping, a sample, per-line parse errors and the duplicate review plan.
+          headers:
+            x-correlation-id: { $ref: "#/components/headers/CorrelationId" }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportPreview"
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "422":
+          description: The file could not be read. Codes `empty_file`, `not_text`, `unsupported_encoding` or `malformed_csv`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /api/import/commit:
+    post:
+      operationId: commitImport
+      tags: [import]
+      summary: Commit a previewed import
+      description: |
+        Access `owner`. Atomic: either every selected row is stored with a completed batch
+        record, or nothing is. Retrying with the same `idempotencyKey` and the same content
+        replays the earlier outcome (200 with `replayed: true`); a new commit returns 201.
+        Using the key with a different file or choices is a 409 (code `idempotency_conflict`).
+        Send `multipart/form-data` with one file in the field `file` and the text fields
+        below. The request body is limited to 10747904 bytes.
+      security:
+        - ownerSession: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/ImportCommitRequest"
+            encoding:
+              file:
+                contentType: application/octet-stream, text/csv
+      responses:
+        "200":
+          description: An earlier commit with the same idempotency key and content was replayed.
+          headers:
+            x-correlation-id: { $ref: "#/components/headers/CorrelationId" }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportCommitResult"
+        "201":
+          description: The import was committed.
+          headers:
+            x-correlation-id: { $ref: "#/components/headers/CorrelationId" }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportCommitResult"
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: The idempotency key was already used for a different file or choices (code `idempotency_conflict`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "422":
+          description: The file could not be read. Codes `empty_file`, `not_text`, `unsupported_encoding` or `malformed_csv`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /api/rules:
+    get:
+      operationId: listRules
+      tags: [rules]
+      summary: List categorisation rules
+      description: Access `session`. In evaluation order (priority ascending).
+      security:
+        - ownerSession: []
+        - demoSession: []
+      responses:
+        "200":
+          description: The rules.
+          headers:
+            x-correlation-id: { $ref: "#/components/headers/CorrelationId" }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RuleList"
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "500": { $ref: "#/components/responses/InternalError" }
+    post:
+      operationId: createRule
+      tags: [rules]
+      summary: Add a rule at the end of the evaluation order
+      description: Access `owner`. Request bodies larger than 16384 bytes are refused with 413.
+      security:
+        - ownerSession: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRuleRequest"
+      responses:
+        "201":
+          description: The rule was created.
+          headers:
+            x-correlation-id: { $ref: "#/components/headers/CorrelationId" }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rule"
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "422":
+          description: The rule limit of 200 is reached (code `rule_limit`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /api/rules/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      operationId: updateRule
+      tags: [rules]
+      summary: Change a rule
+      description: Access `owner`. At least one field must be sent. Request bodies larger than 16384 bytes are refused with 413.
+      security:
+        - ownerSession: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateRuleRequest"
+      responses:
+        "200":
+          description: The updated rule.
+          headers:
+            x-correlation-id: { $ref: "#/components/headers/CorrelationId" }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rule"
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "500": { $ref: "#/components/responses/InternalError" }
+    delete:
+      operationId: deleteRule
+      tags: [rules]
+      summary: Delete a rule
+      description: Access `owner`. Transactions the rule categorised keep their category.
+      security:
+        - ownerSession: []
+          csrfToken: []
+      responses:
+        "204":
+          description: Deleted.
+          headers:
+            x-correlation-id: { $ref: "#/components/headers/CorrelationId" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /api/rules/apply:
+    post:
+      operationId: applyRules
+      tags: [rules]
+      summary: Re-run the rules over existing transactions
+      description: Access `owner`. Manual choices and split transactions are left alone. No request body is read.
+      security:
+        - ownerSession: []
+          csrfToken: []
+      responses:
+        "200":
+          description: What the run did.
+          headers:
+            x-correlation-id: { $ref: "#/components/headers/CorrelationId" }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplyRulesResult"
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /api/rules/order:
+    put:
+      operationId: reorderRules
+      tags: [rules]
+      summary: Replace the evaluation order
+      description: Access `owner`. `ids` must list every rule exactly once, first to run first. Request bodies larger than 32768 bytes are refused with 413.
+      security:
+        - ownerSession: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReorderRulesRequest"
+      responses:
+        "200":
+          description: The rules in their new order.
+          headers:
+            x-correlation-id: { $ref: "#/components/headers/CorrelationId" }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RuleList"
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /api/budgets:
+    get:
+      operationId: getBudgets
+      tags: [budgets]
+      summary: Budgets for a month
+      description: Access `session`. Every spending category for the month with its budget, if any, and what was spent. Unknown query parameters are rejected with 400.
+      security:
+        - ownerSession: []
+        - demoSession: []
+      parameters:
+        - name: month
+          in: query
+          required: false
+          description: Defaults to the current month.
+          schema:
+            $ref: "#/components/schemas/YearMonth"
+      responses:
+        "200":
+          description: The budget overview.
+          headers:
+            x-correlation-id: { $ref: "#/components/headers/CorrelationId" }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BudgetOverview"
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /api/budgets/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: A client-chosen UUID when creating.
+        schema:
+          type: string
+          format: uuid
+    put:
+      operationId: putBudget
+      tags: [budgets]
+      summary: Create a budget, or replace its limit and rollover
+      description: |
+        Access `owner`. If no budget has this id it is created (201); send no `If-Match`
+        in that case (sending one gives 404). If it exists it is replaced (200) and
+        `If-Match` with the version last read is required: without it the response is 428,
+        and a stale version is a 409 (code `version_conflict`). The category and month of an
+        existing budget cannot change (400). Creating a second budget for the same category
+        and month is a 409 (code `budget_exists`). A malformed `If-Match` is treated as absent.
+        Request bodies larger than 4096 bytes are refused with 413.
+      security:
+        - ownerSession: []
+          csrfToken: []
+      parameters:
+        - name: If-Match
+          in: header
+          required: false
+          description: The ETag from the last read, for example `"v1"` (a `W/` prefix is accepted). Required when replacing.
+          schema:
+            type: string
+            pattern: '^(W/)?"v[0-9]{1,9}"$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PutBudgetRequest"
+      responses:
+        "200":
+          description: The budget was replaced.
+          headers:
+            x-correlation-id: { $ref: "#/components/headers/CorrelationId" }
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Budget"
+        "201":
+          description: The budget was created.
+          headers:
+            x-correlation-id: { $ref: "#/components/headers/CorrelationId" }
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Budget"
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: Code `version_conflict` (the budget changed since it was read) or `budget_exists` (this category already has a budget for that month).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "428":
+          description: The budget exists and `If-Match` was not sent (code `precondition_required`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500": { $ref: "#/components/responses/InternalError" }
+    delete:
+      operationId: deleteBudget
+      tags: [budgets]
+      summary: Delete a budget
+      description: Access `owner`.
+      security:
+        - ownerSession: []
+          csrfToken: []
+      responses:
+        "204":
+          description: Deleted.
+          headers:
+            x-correlation-id: { $ref: "#/components/headers/CorrelationId" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /api/budgets/copy:
+    post:
+      operationId: copyBudgets
+      tags: [budgets]
+      summary: Copy last month's budgets into categories without one
+      description: Access `owner`. Request bodies larger than 1024 bytes are refused with 413.
+      security:
+        - ownerSession: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CopyBudgetsRequest"
+      responses:
+        "200":
+          description: How many budgets were created.
+          headers:
+            x-correlation-id: { $ref: "#/components/headers/CorrelationId" }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [copied]
+                properties:
+                  copied:
+                    type: integer
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /api/summary:
+    get:
+      operationId: getSummary
+      tags: [summary]
+      summary: Month totals with a 6-month trend
+      description: Access `session`. Totals across the owner's accounts in the reporting currency (the first account's); accounts in other currencies are listed as excluded. Unknown query parameters are rejected with 400.
+      security:
+        - ownerSession: []
+        - demoSession: []
+      parameters:
+        - name: month
+          in: query
+          required: false
+          description: Defaults to the current month.
+          schema:
+            $ref: "#/components/schemas/YearMonth"
+      responses:
+        "200":
+          description: The summary.
+          headers:
+            x-correlation-id: { $ref: "#/components/headers/CorrelationId" }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Summary"
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /api/forecasts:
+    post:
+      operationId: runForecast
+      tags: [forecast]
+      summary: Project an account's balance 30, 60 or 90 days ahead
+      description: |
+        Access `session`. Computing is read-only and open to the demo. Setting `save` stores
+        the run and is owner only (403 for a demo session); a saved run returns 201, otherwise
+        200. Saving when there is no projection yet is a 422 (code `no_forecast`). Request
+        bodies larger than 8192 bytes are refused with 413.
+      security:
+        - ownerSession: []
+          csrfToken: []
+        - demoSession: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ForecastRequest"
+      responses:
+        "200":
+          description: The projection (nothing saved).
+          headers:
+            x-correlation-id: { $ref: "#/components/headers/CorrelationId" }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForecastResponse"
+        "201":
+          description: The projection was computed and saved (`savedRun` is set).
+          headers:
+            x-correlation-id: { $ref: "#/components/headers/CorrelationId" }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForecastResponse"
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "422":
+          description: Code `unknown_category` (the scenario names a category that is not one of the caller's spending categories) or `no_forecast` (`save` was set but there is no projection to save).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /api/recurring:
+    get:
+      operationId: listRecurring
+      tags: [recurring]
+      summary: Recurring items for one account
+      description: Access `session`. Unknown query parameters are rejected with 400.
+      security:
+        - ownerSession: []
+        - demoSession: []
+      parameters:
+        - name: accountId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The recurring items.
+          headers:
+            x-correlation-id: { $ref: "#/components/headers/CorrelationId" }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/RecurringItem"
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalError" }
+    post:
+      operationId: createRecurring
+      tags: [recurring]
+      summary: Add a recurring item
+      description: Access `owner`. Request bodies larger than 4096 bytes are refused with 413.
+      security:
+        - ownerSession: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRecurringRequest"
+      responses:
+        "201":
+          description: The item was created.
+          headers:
+            x-correlation-id: { $ref: "#/components/headers/CorrelationId" }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecurringItem"
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "422":
+          description: Code `unknown_category` (the category is not one of the caller's) or `recurring_limit` (an account can have up to 50 recurring items).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /api/recurring/{id}:
+    delete:
+      operationId: deleteRecurring
+      tags: [recurring]
+      summary: Delete a recurring item
+      description: Access `owner`.
+      security:
+        - ownerSession: []
+          csrfToken: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Deleted.
+          headers:
+            x-correlation-id: { $ref: "#/components/headers/CorrelationId" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /demo:
+    get:
+      operationId: openDemo
+      tags: [demo]
+      summary: Start a demo session
+      description: |
+        Access `public`. Sets the `vantage_demo` cookie and redirects (303, relative
+        `Location`) to `/overview`. If the owner is signed in, nothing changes and it redirects to
+        `/switch-to-demo`. If the demo is not available it redirects to `/?demo=unavailable`;
+        if it has no data it redirects to `/?demo=not-seeded`. This route is not wrapped by the
+        API wrapper, so it has no `x-correlation-id` header.
+      security: []
+      responses:
+        "303":
+          description: Redirect.
+          headers:
+            Location:
+              description: One of `/overview`, `/switch-to-demo`, `/?demo=unavailable`, `/?demo=not-seeded`.
+              schema:
+                type: string
+            Set-Cookie: { $ref: "#/components/headers/SetDemoSessionCookie" }
+    post:
+      operationId: confirmOpenDemo
+      tags: [demo]
+      summary: Switch from the owner session to the demo
+      description: |
+        Access `public`, same-origin only (a cross-origin request gets 403). Ends the owner
+        session if one is signed in, then starts the demo and redirects as `GET /demo` does.
+        This route does not check a CSRF token.
+      security: []
+      responses:
+        "303":
+          description: Redirect.
+          headers:
+            Location:
+              description: One of `/overview`, `/?demo=unavailable`, `/?demo=not-seeded`.
+              schema:
+                type: string
+            Set-Cookie: { $ref: "#/components/headers/SetDemoSessionCookie" }
+        "403":
+          description: Cross-site request refused (code `forbidden`). The body has no `correlationId`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [error]
+                properties:
+                  error:
+                    type: object
+                    required: [code, message]
+                    properties:
+                      code:
+                        type: string
+                        const: forbidden
+                      message:
+                        type: string
+
+  /health:
+    get:
+      operationId: getHealth
+      tags: [health]
+      summary: Liveness
+      description: Access `public`. Touches no dependency.
+      security: []
+      responses:
+        "200":
+          description: The process is up.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    const: ok
+
+  /health/ready:
+    get:
+      operationId: getReadiness
+      tags: [health]
+      summary: Readiness
+      description: Access `public`. Database connectivity plus version and build SHA.
+      security: []
+      responses:
+        "200":
+          description: Ready.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Readiness"
+        "503":
+          description: A database check is unavailable (`status` is `not_ready`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Readiness"
+
+components:
+  securitySchemes:
+    ownerSession:
+      type: apiKey
+      in: cookie
+      name: vantage_session
+      description: Owner session cookie (HttpOnly, SameSite=Strict, path `/`, 7-day lifetime, idle sessions expire after 12 hours). Ignored in demo mode.
+    demoSession:
+      type: apiKey
+      in: cookie
+      name: vantage_demo
+      description: Synthetic demo session cookie (HttpOnly, SameSite=Strict, path `/`, 7-day lifetime, idle sessions expire after 12 hours).
+    csrfToken:
+      type: apiKey
+      in: header
+      name: x-csrf-token
+      description: The per-session token returned by sign-in, setup and `GET /api/auth/session`. Required on POST, PUT, PATCH and DELETE for session and owner operations.
+
+  headers:
+    CorrelationId:
+      description: Identifier of this request, also present in error bodies.
+      schema:
+        type: string
+        format: uuid
+    ETag:
+      description: The record version as `"v<version>"`.
+      schema:
+        type: string
+        pattern: '^"v[0-9]+"$'
+    RetryAfter:
+      description: Seconds to wait before trying again.
+      schema:
+        type: integer
+    SetOwnerSessionCookie:
+      description: Sets `vantage_session` (HttpOnly, SameSite=Strict, path `/`, Max-Age 604800; Secure when served over HTTPS).
+      schema:
+        type: string
+    SetDemoSessionCookie:
+      description: Sets `vantage_demo` (HttpOnly, SameSite=Strict, path `/`, Max-Age 604800; Secure when served over HTTPS).
+      schema:
+        type: string
+
+  responses:
+    ValidationFailed:
+      description: Validation failed (code `validation_failed`, with `fields`), or the request was malformed (code `bad_request`, for example a body that is not valid JSON).
+      headers:
+        x-correlation-id: { $ref: "#/components/headers/CorrelationId" }
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Unauthenticated:
+      description: Not signed in (code `unauthenticated`).
+      headers:
+        x-correlation-id: { $ref: "#/components/headers/CorrelationId" }
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Forbidden:
+      description: |
+        Code `forbidden`: a cross-origin request, a missing or invalid CSRF token, a demo
+        session on an owner operation, or an operation disabled in the current mode.
+      headers:
+        x-correlation-id: { $ref: "#/components/headers/CorrelationId" }
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    NotFound:
+      description: Not found (code `not_found`). Also returned for records that belong to someone else, and for ids that are not UUIDs.
+      headers:
+        x-correlation-id: { $ref: "#/components/headers/CorrelationId" }
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    PayloadTooLarge:
+      description: The request body or upload exceeds the limit (code `payload_too_large`).
+      headers:
+        x-correlation-id: { $ref: "#/components/headers/CorrelationId" }
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    UnsupportedMediaType:
+      description: The body was not sent with the expected content type (code `unsupported_media_type`).
+      headers:
+        x-correlation-id: { $ref: "#/components/headers/CorrelationId" }
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    RateLimited:
+      description: Too many attempts (code `rate_limited`).
+      headers:
+        x-correlation-id: { $ref: "#/components/headers/CorrelationId" }
+        Retry-After: { $ref: "#/components/headers/RetryAfter" }
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    InternalError:
+      description: Unexpected failure (code `internal_error`).
+      headers:
+        x-correlation-id: { $ref: "#/components/headers/CorrelationId" }
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, correlationId]
+          properties:
+            code:
+              type: string
+              description: Machine-readable code, for example `validation_failed`, `bad_request`, `unauthenticated`, `forbidden`, `not_found`, `version_conflict`, `payload_too_large`, `unsupported_media_type`, `rate_limited`, `internal_error`.
+            message:
+              type: string
+            correlationId:
+              type: string
+              format: uuid
+            fields:
+              type: array
+              description: Per-field problems, when there are any.
+              items:
+                type: object
+                required: [path, message]
+                properties:
+                  path:
+                    type: string
+                    description: Dotted path of the field, or `(body)`.
+                  message:
+                    type: string
+
+    MinorAmount:
+      type: string
+      pattern: "^-?[0-9]+$"
+      description: Integer minor units (cents) as a string; negative is money out.
+      examples: ["-12550"]
+    IsoDate:
+      type: string
+      pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+      examples: ["2026-12-25"]
+    YearMonth:
+      type: string
+      pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$"
+      examples: ["2026-12"]
+    CategoryType:
+      type: string
+      enum: [income, expense, transfer]
+
+    SessionInfo:
+      type: object
+      required: [user, isDemo, csrfToken]
+      properties:
+        user:
+          type: object
+          required: [email]
+          properties:
+            email:
+              type: string
+        isDemo:
+          type: boolean
+        csrfToken:
+          type: string
+    SignInResponse:
+      type: object
+      required: [user, csrfToken]
+      properties:
+        user:
+          type: object
+          required: [email]
+          properties:
+            email:
+              type: string
+        csrfToken:
+          type: string
+    SetupRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password, accountLabel]
+      properties:
+        email:
+          type: string
+          description: Trimmed, lower-cased and NFKC-normalised before use; must be a valid address of at most 254 characters.
+        password:
+          type: string
+          description: At least 12 and at most 256 characters after NFKC normalisation.
+        accountLabel:
+          type: string
+          minLength: 1
+          maxLength: 80
+        currencyCode:
+          type: string
+          pattern: "^[A-Z]{3}$"
+          default: ZAR
+    SignInRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+    DeleteAccountRequest:
+      type: object
+      additionalProperties: false
+      required: [confirmation, password]
+      properties:
+        confirmation:
+          type: string
+          maxLength: 100
+          description: Must be the phrase `delete my data` (compared after trimming and lower-casing).
+        password:
+          type: string
+          minLength: 1
+          maxLength: 1024
+    DataCounts:
+      type: object
+      required:
+        [
+          accounts,
+          transactions,
+          categories,
+          budgets,
+          rules,
+          recurringItems,
+          savedForecasts,
+          importRecords,
+          sessions,
+          auditEvents,
+        ]
+      properties:
+        accounts: { type: integer }
+        transactions: { type: integer }
+        categories: { type: integer }
+        budgets: { type: integer }
+        rules: { type: integer }
+        recurringItems: { type: integer }
+        savedForecasts: { type: integer }
+        importRecords: { type: integer }
+        sessions: { type: integer }
+        auditEvents: { type: integer }
+
+    JsonExport:
+      type: object
+      description: Everything the owner has stored. Password hashes, session tokens and duplicate-detection hashes are not included. Amounts ending in `Minor` are strings of cents.
+      required:
+        [
+          format,
+          version,
+          exportedAt,
+          synthetic,
+          moneyUnit,
+          owner,
+          accounts,
+          categories,
+          transactions,
+          budgets,
+          rules,
+          recurringItems,
+          savedForecasts,
+          imports,
+          activity,
+        ]
+      properties:
+        format:
+          type: string
+          const: vantage-export
+        version:
+          type: integer
+          const: 1
+        exportedAt:
+          type: string
+          format: date-time
+        synthetic:
+          type: boolean
+          description: True for a demo session.
+        moneyUnit:
+          type: string
+        owner:
+          type: object
+          required: [email, createdAt]
+          properties:
+            email:
+              type: string
+            createdAt:
+              type: string
+              format: date-time
+        accounts:
+          type: array
+          items:
+            type: object
+            required: [id, label, currencyCode, openingBalanceMinor, createdAt]
+            properties:
+              id: { type: string, format: uuid }
+              label: { type: string }
+              currencyCode: { type: string }
+              openingBalanceMinor: { $ref: "#/components/schemas/MinorAmount" }
+              createdAt: { type: string, format: date-time }
+        categories:
+          type: array
+          items:
+            type: object
+            required: [id, name, type, parentId]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              type: { $ref: "#/components/schemas/CategoryType" }
+              parentId:
+                type: [string, "null"]
+                format: uuid
+        transactions:
+          type: array
+          items:
+            type: object
+            required:
+              [
+                id,
+                accountId,
+                importId,
+                postedOn,
+                amountMinor,
+                description,
+                sourceReference,
+                categorisedBy,
+                ruleId,
+                splits,
+              ]
+            properties:
+              id: { type: string, format: uuid }
+              accountId: { type: string, format: uuid }
+              importId:
+                type: [string, "null"]
+                format: uuid
+              postedOn: { $ref: "#/components/schemas/IsoDate" }
+              amountMinor: { $ref: "#/components/schemas/MinorAmount" }
+              description: { type: string }
+              sourceReference:
+                type: [string, "null"]
+              categorisedBy:
+                type: string
+                enum: [none, rule, manual]
+              ruleId:
+                type: [string, "null"]
+                format: uuid
+              splits:
+                type: array
+                items:
+                  type: object
+                  required: [categoryId, amountMinor, note]
+                  properties:
+                    categoryId:
+                      type: [string, "null"]
+                      format: uuid
+                    amountMinor: { $ref: "#/components/schemas/MinorAmount" }
+                    note:
+                      type: [string, "null"]
+        budgets:
+          type: array
+          items:
+            type: object
+            required: [id, categoryId, month, currencyCode, limitMinor, rolloverMode]
+            properties:
+              id: { type: string, format: uuid }
+              categoryId: { type: string, format: uuid }
+              month: { $ref: "#/components/schemas/YearMonth" }
+              currencyCode: { type: string }
+              limitMinor: { $ref: "#/components/schemas/MinorAmount" }
+              rolloverMode:
+                type: string
+                enum: [none, carry_unspent]
+        rules:
+          type: array
+          items:
+            type: object
+            required: [id, name, priority, enabled, categoryId, matcher]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              priority: { type: integer }
+              enabled: { type: boolean }
+              categoryId: { type: string, format: uuid }
+              matcher:
+                $ref: "#/components/schemas/RuleMatcher"
+        recurringItems:
+          type: array
+          items:
+            type: object
+            required:
+              [id, accountId, label, amountMinor, cadence, startsOn, endsOn, enabled, categoryId]
+            properties:
+              id: { type: string, format: uuid }
+              accountId: { type: string, format: uuid }
+              label: { type: string }
+              amountMinor: { $ref: "#/components/schemas/MinorAmount" }
+              cadence:
+                type: string
+                enum: [weekly, monthly]
+              startsOn: { $ref: "#/components/schemas/IsoDate" }
+              endsOn:
+                oneOf:
+                  - $ref: "#/components/schemas/IsoDate"
+                  - type: "null"
+              enabled: { type: boolean }
+              categoryId:
+                type: [string, "null"]
+                format: uuid
+        savedForecasts:
+          type: array
+          items:
+            type: object
+            required: [id, accountId, asOf, horizonDays, assumptions, results, createdAt]
+            properties:
+              id: { type: string, format: uuid }
+              accountId: { type: string, format: uuid }
+              asOf: { $ref: "#/components/schemas/IsoDate" }
+              horizonDays: { type: integer }
+              assumptions:
+                description: Stored scenario, assumptions, warnings, observations and recurring items of the run.
+              results:
+                description: Stored start balance, baseline, band, end, lowest, series and scheduled occurrences of the run.
+              createdAt: { type: string, format: date-time }
+        imports:
+          type: array
+          items:
+            type: object
+            required:
+              [
+                id,
+                accountId,
+                status,
+                mapping,
+                insertedCount,
+                duplicateCount,
+                errorCount,
+                failureCode,
+                importedAt,
+                createdAt,
+              ]
+            properties:
+              id: { type: string, format: uuid }
+              accountId: { type: string, format: uuid }
+              status:
+                type: string
+              mapping:
+                description: Stored mapping and outcome details of the import.
+              insertedCount: { type: integer }
+              duplicateCount: { type: integer }
+              errorCount: { type: integer }
+              failureCode:
+                type: [string, "null"]
+              importedAt:
+                type: [string, "null"]
+                format: date-time
+              createdAt: { type: string, format: date-time }
+        activity:
+          type: array
+          items:
+            type: object
+            required: [action, resourceType, resourceId, metadata, occurredAt]
+            properties:
+              action: { type: string }
+              resourceType:
+                type: [string, "null"]
+              resourceId:
+                type: [string, "null"]
+              metadata:
+                description: Free-form event details.
+              occurredAt: { type: string, format: date-time }
+
+    Category:
+      type: object
+      required: [id, name, type, colorIndex]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        type: { $ref: "#/components/schemas/CategoryType" }
+        colorIndex: { type: integer }
+
+    Split:
+      type: object
+      required: [id, categoryId, amountMinor, note]
+      properties:
+        id: { type: string, format: uuid }
+        categoryId:
+          type: [string, "null"]
+          format: uuid
+          description: Null when uncategorised.
+        amountMinor: { $ref: "#/components/schemas/MinorAmount" }
+        note:
+          type: [string, "null"]
+    Transaction:
+      type: object
+      required:
+        [id, postedDate, amountMinor, description, sourceReference, categorisedBy, version, splits]
+      properties:
+        id: { type: string, format: uuid }
+        postedDate: { $ref: "#/components/schemas/IsoDate" }
+        amountMinor: { $ref: "#/components/schemas/MinorAmount" }
+        description: { type: string }
+        sourceReference:
+          type: [string, "null"]
+        categorisedBy:
+          type: string
+          enum: [none, rule, manual]
+        version:
+          type: integer
+          description: Matches the `ETag` (`"v<version>"`).
+        splits:
+          type: array
+          items:
+            $ref: "#/components/schemas/Split"
+    PatchTransactionRequest:
+      type: object
+      additionalProperties: false
+      description: Send exactly one of `categoryId` and `splits`.
+      properties:
+        categoryId:
+          type: [string, "null"]
+          format: uuid
+          description: Null to mark the whole amount uncategorised.
+        splits:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            type: object
+            additionalProperties: false
+            required: [categoryId, amountMinor]
+            properties:
+              categoryId:
+                type: [string, "null"]
+                format: uuid
+              amountMinor:
+                type: string
+                pattern: "^-?[0-9]{1,15}$"
+              note:
+                type: [string, "null"]
+                maxLength: 200
+                description: Trimmed.
+
+    RuleMatcher:
+      type: object
+      description: How a rule matches. Values are strings, as stored.
+      required: [field, operator, value, direction]
+      properties:
+        field:
+          type: string
+          const: description
+        operator:
+          type: string
+          enum: [contains, starts_with, equals]
+        value:
+          type: string
+          description: The cleaned text to match (1 to 120 characters).
+        direction:
+          type: string
+          enum: [any, debit, credit]
+        minAbsMinor:
+          type: string
+          pattern: "^[0-9]{1,15}$"
+        maxAbsMinor:
+          type: string
+          pattern: "^[0-9]{1,15}$"
+    RuleMatcherInput:
+      type: object
+      additionalProperties: false
+      required: [field, operator, value]
+      properties:
+        field:
+          type: string
+          const: description
+        operator:
+          type: string
+          enum: [contains, starts_with, equals]
+        value:
+          type: string
+          maxLength: 480
+          description: Cleaned on receipt; must be 1 to 120 characters after cleaning.
+        direction:
+          type: string
+          enum: [any, debit, credit]
+          default: any
+        minAbsMinor:
+          type: string
+          pattern: "^[0-9]{1,15}$"
+        maxAbsMinor:
+          type: string
+          pattern: "^[0-9]{1,15}$"
+          description: Must not be less than `minAbsMinor`.
+    Rule:
+      type: object
+      required: [id, name, priority, enabled, categoryId, matcher]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        priority:
+          type: integer
+          description: Evaluation order, lowest first.
+        enabled: { type: boolean }
+        categoryId: { type: string, format: uuid }
+        matcher:
+          $ref: "#/components/schemas/RuleMatcher"
+    RuleList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Rule"
+    CreateRuleRequest:
+      type: object
+      additionalProperties: false
+      required: [name, matcher, categoryId]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+          description: Trimmed.
+        matcher:
+          $ref: "#/components/schemas/RuleMatcherInput"
+        categoryId: { type: string, format: uuid }
+        enabled:
+          type: boolean
+          default: true
+    UpdateRuleRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        matcher:
+          $ref: "#/components/schemas/RuleMatcherInput"
+        categoryId: { type: string, format: uuid }
+        enabled: { type: boolean }
+    ReorderRulesRequest:
+      type: object
+      additionalProperties: false
+      required: [ids]
+      properties:
+        ids:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            type: string
+            format: uuid
+    ApplyRulesResult:
+      type: object
+      required: [checked, changed, cleared, skippedManual]
+      properties:
+        checked: { type: integer }
+        changed: { type: integer }
+        cleared: { type: integer }
+        skippedManual: { type: integer }
+
+    BudgetEvaluation:
+      type: object
+      required:
+        [
+          limitMinor,
+          carriedInMinor,
+          availableMinor,
+          spentMinor,
+          remainingMinor,
+          usedPercent,
+          status,
+        ]
+      properties:
+        limitMinor: { $ref: "#/components/schemas/MinorAmount" }
+        carriedInMinor: { $ref: "#/components/schemas/MinorAmount" }
+        availableMinor: { $ref: "#/components/schemas/MinorAmount" }
+        spentMinor: { $ref: "#/components/schemas/MinorAmount" }
+        remainingMinor:
+          $ref: "#/components/schemas/MinorAmount"
+        usedPercent:
+          type: integer
+          description: Whole percent of the available allowance used; can exceed 100.
+        status:
+          type: string
+          enum: [on_track, warning, over]
+    BudgetLine:
+      type: object
+      required: [categoryId, categoryName, colorIndex, spentMinor, budget]
+      properties:
+        categoryId: { type: string, format: uuid }
+        categoryName: { type: string }
+        colorIndex: { type: integer }
+        spentMinor:
+          $ref: "#/components/schemas/MinorAmount"
+        budget:
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [id, version, rolloverMode, evaluation]
+              properties:
+                id: { type: string, format: uuid }
+                version: { type: integer }
+                rolloverMode:
+                  type: string
+                  enum: [none, carry_unspent]
+                evaluation:
+                  $ref: "#/components/schemas/BudgetEvaluation"
+    BudgetOverview:
+      type: object
+      required: [month, currency, lines, totals, canCopyFromPrevious]
+      properties:
+        month: { $ref: "#/components/schemas/YearMonth" }
+        currency: { type: string }
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/BudgetLine"
+        totals:
+          type: object
+          required: [limitMinor, availableMinor, spentMinor, remainingMinor]
+          properties:
+            limitMinor: { $ref: "#/components/schemas/MinorAmount" }
+            availableMinor: { $ref: "#/components/schemas/MinorAmount" }
+            spentMinor: { $ref: "#/components/schemas/MinorAmount" }
+            remainingMinor: { $ref: "#/components/schemas/MinorAmount" }
+        canCopyFromPrevious:
+          type: boolean
+          description: Whether the previous month has budgets that could be copied into this one.
+    Budget:
+      type: object
+      required: [id, categoryId, month, limitMinor, rolloverMode, version]
+      properties:
+        id: { type: string, format: uuid }
+        categoryId: { type: string, format: uuid }
+        month: { $ref: "#/components/schemas/YearMonth" }
+        limitMinor: { $ref: "#/components/schemas/MinorAmount" }
+        rolloverMode:
+          type: string
+          enum: [none, carry_unspent]
+        version:
+          type: integer
+          description: Matches the `ETag` (`"v<version>"`).
+    PutBudgetRequest:
+      type: object
+      additionalProperties: false
+      required: [categoryId, month, limitMinor]
+      properties:
+        categoryId:
+          type: string
+          format: uuid
+          description: Must be one of the caller's spending (expense) categories.
+        month: { $ref: "#/components/schemas/YearMonth" }
+        limitMinor:
+          type: string
+          pattern: "^[0-9]{1,15}$"
+          description: Zero or more cents, at most 1000000000000.
+        rolloverMode:
+          type: string
+          enum: [none, carry_unspent]
+          default: none
+    CopyBudgetsRequest:
+      type: object
+      additionalProperties: false
+      required: [month]
+      properties:
+        month: { $ref: "#/components/schemas/YearMonth" }
+
+    MonthSummary:
+      type: object
+      required:
+        [
+          month,
+          incomeMinor,
+          expensesMinor,
+          savingsMinor,
+          transfersMinor,
+          byCategory,
+          uncategorisedCount,
+          rowCount,
+        ]
+      properties:
+        month: { $ref: "#/components/schemas/YearMonth" }
+        incomeMinor: { $ref: "#/components/schemas/MinorAmount" }
+        expensesMinor:
+          $ref: "#/components/schemas/MinorAmount"
+          description: Negative (expenses are negative).
+        savingsMinor:
+          $ref: "#/components/schemas/MinorAmount"
+          description: Income plus expenses.
+        transfersMinor:
+          $ref: "#/components/schemas/MinorAmount"
+          description: Signed total of transfer splits, excluded from the figures above.
+        byCategory:
+          type: array
+          items:
+            type: object
+            required: [categoryId, kind, totalMinor]
+            properties:
+              categoryId:
+                type: [string, "null"]
+                format: uuid
+                description: Null for uncategorised.
+              kind:
+                type: string
+                enum: [income, expense]
+              totalMinor:
+                $ref: "#/components/schemas/MinorAmount"
+        uncategorisedCount: { type: integer }
+        rowCount: { type: integer }
+    Summary:
+      type: object
+      required:
+        [month, currency, accounts, excludedAccounts, current, previous, deltas, trend, coverage]
+      properties:
+        month: { $ref: "#/components/schemas/YearMonth" }
+        currency:
+          type: string
+          description: The reporting currency (the first account's).
+        accounts:
+          type: array
+          items:
+            type: object
+            required: [id, label]
+            properties:
+              id: { type: string, format: uuid }
+              label: { type: string }
+        excludedAccounts:
+          type: array
+          description: Accounts in other currencies, not included in the totals.
+          items:
+            type: object
+            required: [id, label, currency]
+            properties:
+              id: { type: string, format: uuid }
+              label: { type: string }
+              currency: { type: string }
+        current:
+          $ref: "#/components/schemas/MonthSummary"
+        previous:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/MonthSummary"
+          description: Null when the previous month has no rows.
+        deltas:
+          type: object
+          required: [incomeMinor, expensesMinor, savingsMinor]
+          description: Current minus previous; null when there is no previous month.
+          properties:
+            incomeMinor:
+              oneOf:
+                - type: "null"
+                - $ref: "#/components/schemas/MinorAmount"
+            expensesMinor:
+              oneOf:
+                - type: "null"
+                - $ref: "#/components/schemas/MinorAmount"
+            savingsMinor:
+              oneOf:
+                - type: "null"
+                - $ref: "#/components/schemas/MinorAmount"
+        trend:
+          type: array
+          description: Six months, oldest first, ending with the requested month.
+          items:
+            $ref: "#/components/schemas/MonthSummary"
+        coverage:
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [first, last]
+              properties:
+                first: { $ref: "#/components/schemas/IsoDate" }
+                last: { $ref: "#/components/schemas/IsoDate" }
+          description: First and last dates with any transaction in scope; null when there are none.
+
+    Scenario:
+      type: object
+      required: [incomePct, expensesPct]
+      properties:
+        incomePct:
+          type: integer
+          minimum: -100
+          maximum: 100
+        expensesPct:
+          type: integer
+          minimum: -100
+          maximum: 100
+        categoryPct:
+          type: object
+          description: Per-category overrides (category id to whole percent, -100 to 100) that replace `expensesPct` for that category. At most 10 entries.
+          additionalProperties:
+            type: integer
+            minimum: -100
+            maximum: 100
+    ForecastRequest:
+      type: object
+      additionalProperties: false
+      required: [accountId, horizonDays]
+      properties:
+        accountId: { type: string, format: uuid }
+        horizonDays:
+          type: integer
+          enum: [30, 60, 90]
+        scenario:
+          type: object
+          additionalProperties: false
+          description: Defaults to no adjustment (all zero).
+          properties:
+            incomePct:
+              type: integer
+              minimum: -100
+              maximum: 100
+              default: 0
+            expensesPct:
+              type: integer
+              minimum: -100
+              maximum: 100
+              default: 0
+            categoryPct:
+              type: object
+              description: Category id (UUID) to whole percent, -100 to 100. At most 10 entries, all of the caller's spending categories.
+              additionalProperties:
+                type: integer
+                minimum: -100
+                maximum: 100
+              default: {}
+        save:
+          type: boolean
+          default: false
+          description: Keep a record of this projection (owner only).
+    ForecastPoint:
+      type: object
+      required: [date, medianMinor, lowMinor, highMinor, scheduledMinor]
+      properties:
+        date: { $ref: "#/components/schemas/IsoDate" }
+        medianMinor: { $ref: "#/components/schemas/MinorAmount" }
+        lowMinor: { $ref: "#/components/schemas/MinorAmount" }
+        highMinor: { $ref: "#/components/schemas/MinorAmount" }
+        scheduledMinor:
+          $ref: "#/components/schemas/MinorAmount"
+          description: Recurring items scheduled on this day (already included in the balances).
+    ForecastResult:
+      oneOf:
+        - type: object
+          required: [kind, reason, daysOfHistory, asOf]
+          properties:
+            kind:
+              type: string
+              const: no_forecast
+            reason:
+              type: string
+              enum: [no_history, under_30_days]
+            daysOfHistory: { type: integer }
+            asOf:
+              oneOf:
+                - $ref: "#/components/schemas/IsoDate"
+                - type: "null"
+        - type: object
+          required:
+            [
+              kind,
+              asOf,
+              horizonDays,
+              daysOfHistory,
+              startBalanceMinor,
+              baselineMonthlyMinor,
+              bandMonthlyMinor,
+              observations,
+              series,
+              scheduled,
+              end,
+              lowest,
+              warnings,
+              assumptions,
+              scenario,
+            ]
+          properties:
+            kind:
+              type: string
+              const: forecast
+            asOf: { $ref: "#/components/schemas/IsoDate" }
+            horizonDays:
+              type: integer
+              enum: [30, 60, 90]
+            daysOfHistory: { type: integer }
+            startBalanceMinor: { $ref: "#/components/schemas/MinorAmount" }
+            baselineMonthlyMinor: { $ref: "#/components/schemas/MinorAmount" }
+            bandMonthlyMinor:
+              type: object
+              required: [low, high]
+              properties:
+                low: { $ref: "#/components/schemas/MinorAmount" }
+                high: { $ref: "#/components/schemas/MinorAmount" }
+            observations:
+              type: array
+              items:
+                type: object
+                required: [label, from, to, netMinor, recurringMinor, residualMinor]
+                properties:
+                  label:
+                    type: string
+                    description: A month (`YYYY-MM`), or `last 30 days` for the fallback window.
+                  from: { $ref: "#/components/schemas/IsoDate" }
+                  to: { $ref: "#/components/schemas/IsoDate" }
+                  netMinor: { $ref: "#/components/schemas/MinorAmount" }
+                  recurringMinor: { $ref: "#/components/schemas/MinorAmount" }
+                  residualMinor: { $ref: "#/components/schemas/MinorAmount" }
+            series:
+              type: array
+              items:
+                $ref: "#/components/schemas/ForecastPoint"
+            scheduled:
+              type: array
+              items:
+                type: object
+                required: [date, itemId, label, amountMinor]
+                properties:
+                  date: { $ref: "#/components/schemas/IsoDate" }
+                  itemId: { type: string }
+                  label: { type: string }
+                  amountMinor: { $ref: "#/components/schemas/MinorAmount" }
+            end:
+              type: object
+              required: [medianMinor, lowMinor, highMinor]
+              properties:
+                medianMinor: { $ref: "#/components/schemas/MinorAmount" }
+                lowMinor: { $ref: "#/components/schemas/MinorAmount" }
+                highMinor: { $ref: "#/components/schemas/MinorAmount" }
+            lowest:
+              type: object
+              required: [date, medianMinor]
+              properties:
+                date: { $ref: "#/components/schemas/IsoDate" }
+                medianMinor: { $ref: "#/components/schemas/MinorAmount" }
+            warnings:
+              type: array
+              items:
+                type: string
+                enum:
+                  [insufficient_history, no_complete_month, single_observation, transfers_included]
+            assumptions:
+              type: array
+              items:
+                type: object
+                required: [code, source, detail]
+                properties:
+                  code: { type: string }
+                  source:
+                    type: string
+                    enum: [history, recurring, scenario, method]
+                  detail: { type: string }
+            scenario:
+              $ref: "#/components/schemas/Scenario"
+    ForecastResponse:
+      type: object
+      required: [account, result, savedRun]
+      properties:
+        account:
+          type: object
+          required: [id, label, currency]
+          properties:
+            id: { type: string, format: uuid }
+            label: { type: string }
+            currency: { type: string }
+        result:
+          $ref: "#/components/schemas/ForecastResult"
+        savedRun:
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [id, createdAt]
+              properties:
+                id: { type: string, format: uuid }
+                createdAt:
+                  type: string
+                  format: date-time
+          description: Set only when `save` was requested and a run was stored.
+
+    RecurringItem:
+      type: object
+      required: [id, accountId, label, amountMinor, cadence, startsOn, endsOn, categoryId]
+      properties:
+        id: { type: string, format: uuid }
+        accountId: { type: string, format: uuid }
+        label: { type: string }
+        amountMinor: { $ref: "#/components/schemas/MinorAmount" }
+        cadence:
+          type: string
+          enum: [weekly, monthly]
+        startsOn: { $ref: "#/components/schemas/IsoDate" }
+        endsOn:
+          oneOf:
+            - $ref: "#/components/schemas/IsoDate"
+            - type: "null"
+        categoryId:
+          type: [string, "null"]
+          format: uuid
+    CreateRecurringRequest:
+      type: object
+      additionalProperties: false
+      required: [accountId, label, amountMinor, cadence, startsOn]
+      properties:
+        accountId: { type: string, format: uuid }
+        label:
+          type: string
+          minLength: 1
+          maxLength: 80
+          description: Trimmed.
+        amountMinor:
+          type: string
+          pattern: "^-?[0-9]{1,15}$"
+          description: Whole cents, not zero; negative for money out.
+        cadence:
+          type: string
+          enum: [weekly, monthly]
+        startsOn: { $ref: "#/components/schemas/IsoDate" }
+        endsOn:
+          oneOf:
+            - $ref: "#/components/schemas/IsoDate"
+            - type: "null"
+          default: null
+          description: Must not be before `startsOn`.
+        categoryId:
+          type: [string, "null"]
+          format: uuid
+          default: null
+
+    ColumnMapping:
+      type: object
+      additionalProperties: false
+      required: [hasHeader, dateColumn, dateFormat, descriptionColumn, amountMode, decimalSeparator]
+      properties:
+        hasHeader: { type: boolean }
+        dateColumn: { type: integer, minimum: 0, maximum: 63 }
+        dateFormat:
+          type: string
+          enum:
+            [
+              "YYYY-MM-DD",
+              "YYYY/MM/DD",
+              "DD/MM/YYYY",
+              "MM/DD/YYYY",
+              "DD-MM-YYYY",
+              "DD.MM.YYYY",
+              "D MMM YYYY",
+              "YYYYMMDD",
+            ]
+        descriptionColumn: { type: integer, minimum: 0, maximum: 63 }
+        referenceColumn:
+          type: [integer, "null"]
+          minimum: 0
+          maximum: 63
+          default: null
+        amountMode:
+          type: string
+          enum: [signed, debit_credit]
+        amountColumn:
+          type: [integer, "null"]
+          minimum: 0
+          maximum: 63
+          default: null
+          description: Required when `amountMode` is `signed`.
+        debitColumn:
+          type: [integer, "null"]
+          minimum: 0
+          maximum: 63
+          default: null
+          description: Required when `amountMode` is `debit_credit`.
+        creditColumn:
+          type: [integer, "null"]
+          minimum: 0
+          maximum: 63
+          default: null
+          description: Required when `amountMode` is `debit_credit`.
+        decimalSeparator:
+          type: string
+          enum: [".", ","]
+        invertSign:
+          type: boolean
+          default: false
+          description: Flip signs when the bank exports spending as positive numbers.
+    ImportPreviewRequest:
+      type: object
+      required: [file, accountId]
+      properties:
+        file:
+          type: string
+          format: binary
+          description: The CSV statement (UTF-8 text; at most 10 MB; at most 20000 rows).
+        accountId:
+          type: string
+          format: uuid
+        mapping:
+          type: string
+          maxLength: 4000
+          description: A JSON-encoded `ColumnMapping`. If omitted, a mapping from a previous import of the same layout or a detected one is used.
+    ImportCommitRequest:
+      type: object
+      required: [file, accountId, mapping, idempotencyKey]
+      properties:
+        file:
+          type: string
+          format: binary
+          description: The same CSV statement that was previewed.
+        accountId:
+          type: string
+          format: uuid
+        mapping:
+          type: string
+          maxLength: 4000
+          description: A JSON-encoded `ColumnMapping`.
+        decisions:
+          type: string
+          maxLength: 400000
+          description: A JSON object keyed by 1-based source line number (digits) with the value `keep` or `skip`, for the duplicate review. Defaults to `{}`.
+        idempotencyKey:
+          type: string
+          pattern: "^[A-Za-z0-9_-]{16,64}$"
+    ImportPreview:
+      type: object
+      required:
+        [
+          fileHash,
+          encoding,
+          delimiter,
+          header,
+          sample,
+          rowCount,
+          suggestion,
+          mapping,
+          mappingSource,
+          layout,
+          errors,
+          plan,
+          matches,
+        ]
+      properties:
+        fileHash:
+          type: string
+          description: SHA-256 of the uploaded file, hex.
+        encoding: { type: string }
+        delimiter: { type: string }
+        header:
+          type: [array, "null"]
+          items: { type: string }
+          description: The header row; null when the file has none.
+        sample:
+          type: array
+          description: The first 20 data rows.
+          items:
+            type: array
+            items: { type: string }
+        rowCount:
+          type: integer
+          description: Data rows, excluding the header.
+        suggestion:
+          type: object
+          required: [mapping, unresolved, dateAlternatives]
+          properties:
+            mapping:
+              oneOf:
+                - type: "null"
+                - $ref: "#/components/schemas/ColumnMapping"
+            unresolved:
+              type: array
+              description: Columns that could not be decided.
+              items:
+                type: string
+                enum: [date, description, amount]
+            dateAlternatives:
+              type: array
+              items:
+                type: string
+        mapping:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ColumnMapping"
+          description: The mapping that was applied; null when none could be decided (then `plan` is null).
+        mappingSource:
+          type: [string, "null"]
+          enum: [chosen, previous_import, detected, null]
+        layout:
+          type: [string, "null"]
+          description: Fingerprint of the header layout.
+        errors:
+          type: array
+          description: Rows that could not be read.
+          items:
+            type: object
+            required: [line, field, code, value]
+            properties:
+              line:
+                type: integer
+                description: 1-based line in the source file.
+              field:
+                type: string
+                enum: [date, description, amount, row]
+              code:
+                type: string
+                enum:
+                  [
+                    missing_column,
+                    invalid_date,
+                    future_date,
+                    missing_description,
+                    invalid_amount,
+                    zero_amount,
+                    both_debit_and_credit,
+                  ]
+              value: { type: string }
+        plan:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ImportPlan"
+        matches:
+          type: array
+          description: Existing transactions referenced by possible duplicates, for side-by-side review.
+          items:
+            type: object
+            required: [id, postedDate, amountMinor, description]
+            properties:
+              id: { type: string, format: uuid }
+              postedDate: { $ref: "#/components/schemas/IsoDate" }
+              amountMinor: { $ref: "#/components/schemas/MinorAmount" }
+              description: { type: string }
+    ImportPlan:
+      type: object
+      required: [rows, counts]
+      properties:
+        rows:
+          type: array
+          items:
+            type: object
+            required:
+              [
+                line,
+                postedDate,
+                amountMinor,
+                description,
+                cleanedDescription,
+                sourceReference,
+                occurrence,
+                fingerprint,
+                status,
+                reason,
+                matches,
+                defaultDecision,
+              ]
+            properties:
+              line:
+                type: integer
+                description: 1-based line in the source file; the key used in `decisions`.
+              postedDate: { $ref: "#/components/schemas/IsoDate" }
+              amountMinor: { $ref: "#/components/schemas/MinorAmount" }
+              description: { type: string }
+              cleanedDescription: { type: string }
+              sourceReference:
+                type: [string, "null"]
+              occurrence: { type: integer }
+              fingerprint: { type: string }
+              status:
+                type: string
+                enum: [new, duplicate, possible_duplicate]
+              reason:
+                type: [string, "null"]
+                enum: [exact_match, similar_nearby, repeated_in_file, null]
+              matches:
+                type: array
+                description: Ids of existing transactions this row resembles.
+                items: { type: string, format: uuid }
+              defaultDecision:
+                type: string
+                enum: [keep, skip]
+        counts:
+          type: object
+          required: [total, new, duplicate, possibleDuplicate]
+          properties:
+            total: { type: integer }
+            new: { type: integer }
+            duplicate: { type: integer }
+            possibleDuplicate: { type: integer }
+    ImportCommitResult:
+      type: object
+      required: [batchId, status, counts, replayed]
+      properties:
+        batchId: { type: string, format: uuid }
+        status:
+          type: string
+          const: completed
+        counts:
+          type: object
+          required:
+            [inserted, skippedDuplicates, skippedByUser, keptDuplicates, errors, categorisedByRules]
+          properties:
+            inserted: { type: integer }
+            skippedDuplicates: { type: integer }
+            skippedByUser: { type: integer }
+            keptDuplicates: { type: integer }
+            errors: { type: integer }
+            categorisedByRules: { type: integer }
+        replayed:
+          type: boolean
+          description: True when an earlier commit with the same idempotency key was replayed.
+
+    Readiness:
+      type: object
+      required: [status, mode, checks, version, buildSha]
+      properties:
+        status:
+          type: string
+          enum: [ready, not_ready]
+        mode:
+          type: string
+          enum: [demo, owner]
+        checks:
+          type: object
+          required: [ownerDatabase, demoDatabase]
+          properties:
+            ownerDatabase:
+              type: string
+              enum: [ok, unavailable, disabled]
+            demoDatabase:
+              type: string
+              enum: [ok, unavailable, disabled]
+        version: { type: string }
+        buildSha:
+          type: string
+          description: At most 12 characters, or `unknown`.
