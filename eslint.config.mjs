@@ -23,6 +23,7 @@ export default defineConfig([
     rules: { "no-console": "off" },
   },
   globalIgnores([
+    ".local/**",
     ".next/**",
     "out/**",
     "build/**",
