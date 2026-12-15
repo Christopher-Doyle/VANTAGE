@@ -183,12 +183,32 @@ export type DateSniff = {
   alternatives: DateFormat[];
 };
 
-/** Finds the formats that parse every non-empty sample; day-first wins ambiguity (en-ZA). */
-export function sniffDateFormat(samples: string[]): DateSniff {
+/**
+ * Finds the formats that parse at least `minShare` of the non-empty samples (all of them by
+ * default). Formats that read more samples come first; among equals, day-first wins (en-ZA).
+ */
+export function sniffDateFormat(samples: string[], minShare = 1): DateSniff {
   const values = samples.map((s) => s.trim()).filter(Boolean);
   if (values.length === 0) return { format: null, alternatives: [] };
-  const fits = DATE_FORMATS.filter((f) => values.every((v) => parseDate(v, f) !== null));
+  const scored = DATE_FORMATS.map((format, order) => ({
+    format,
+    order,
+    hits: values.filter((v) => parseDate(v, format) !== null).length,
+  }))
+    .filter((s) => s.hits > 0 && s.hits / values.length >= minShare)
+    .sort((a, b) => b.hits - a.hits || a.order - b.order);
+  const fits = scored.map((s) => s.format);
   return { format: fits[0] ?? null, alternatives: fits.slice(1) };
+}
+
+/** Share of values a column must parse to be suggested; the rest are reported per line. */
+export const DETECTION_SHARE = 0.8;
+
+function amountShare(values: string[]): number {
+  const filled = values.filter((v) => v.trim());
+  if (filled.length === 0) return 1;
+  const decimal = sniffDecimalSeparator(filled);
+  return filled.filter((v) => parseAmount(v, decimal) !== null).length / filled.length;
 }
 
 // ---------------------------------------------------------------------------
@@ -291,22 +311,17 @@ export function suggestMapping(rows: string[][]): MappingSuggestion {
   const used = new Set<number>();
   const unresolved: MappingSuggestion["unresolved"] = [];
 
-  const dateFit = (i: number) => sniffDateFormat(column(i)).format !== null;
+  const dateFit = (i: number) => sniffDateFormat(column(i), DETECTION_SHARE).format !== null;
   const date = pick("date", used, dateFit);
   if (date) used.add(date.i);
   else unresolved.push("date");
-  const dateSniff = date ? sniffDateFormat(column(date.i)) : { format: null, alternatives: [] };
+  const dateSniff = date
+    ? sniffDateFormat(column(date.i), DETECTION_SHARE)
+    : { format: null, alternatives: [] };
 
-  const amountFit = (i: number) => {
-    const values = column(i).filter((v) => v.trim());
-    const decimal = sniffDecimalSeparator(values);
-    return values.length > 0 && values.every((v) => parseAmount(v, decimal) !== null);
-  };
-  const amountFitOrEmpty = (i: number) => {
-    const values = column(i).filter((v) => v.trim());
-    const decimal = sniffDecimalSeparator(values);
-    return values.every((v) => parseAmount(v, decimal) !== null);
-  };
+  const amountFit = (i: number) =>
+    column(i).some((v) => v.trim()) && amountShare(column(i)) >= DETECTION_SHARE;
+  const amountFitOrEmpty = (i: number) => amountShare(column(i)) >= DETECTION_SHARE;
 
   const debit = header.length ? pick("debit", used, amountFitOrEmpty) : null;
   const credit = header.length ? pick("credit", used, amountFitOrEmpty) : null;
