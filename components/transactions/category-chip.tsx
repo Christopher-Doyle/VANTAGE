@@ -15,11 +15,21 @@ export function CategoryChip({ category }: { category: CategoryOption | null | u
       <span
         className="category-chip__dot"
         aria-hidden="true"
-        style={{ background: `var(--cat-${category.colorIndex % 10})` }}
+        style={{ background: dotColour(category) }}
       />
       {category.name}
     </span>
   );
+}
+
+/**
+ * Spending categories take the categorical palette. Income is always green and transfers are
+ * neutral, so a dot never borrows the red that marks money going out.
+ */
+function dotColour(category: CategoryOption): string {
+  if (category.type === "income") return "var(--success)";
+  if (category.type === "transfer") return "var(--fg-subtle)";
+  return `var(--cat-${category.colorIndex % 10})`;
 }
 
 export function CategoryOptions({
