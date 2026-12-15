@@ -1,4 +1,4 @@
-import { moneyParts, type Minor } from "@/lib/domain/money";
+import { absMinor, formatMoney, moneyParts, type Minor } from "@/lib/domain/money";
 
 type Props = {
   minor: Minor;
@@ -38,7 +38,8 @@ export function Money({ minor, currency, signed = false, tone = false, className
 export function HeroFigure({ minor, currency, signed = false, tone = true, className }: Props) {
   const p = moneyParts(minor, { currency, signDisplay: signed ? "exceptZero" : "auto" });
   const sign = p.sign === "-" ? "−" : p.sign;
-  const spoken = `${p.sign === "-" ? "minus " : ""}${p.symbol}${p.integer}${p.decimal}${p.fraction}`;
+  // Spoken in the same words as every other amount, with the sign said aloud.
+  const spoken = `${p.sign === "-" ? "minus " : p.sign === "+" ? "plus " : ""}${formatMoney(absMinor(minor), { currency })}`;
   return (
     <span
       className={["hero-figure", className].filter(Boolean).join(" ")}
