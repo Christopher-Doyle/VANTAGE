@@ -79,6 +79,13 @@ describe("CSRF defences", () => {
     expect(isSameOrigin(new Headers({ "sec-fetch-site": "same-origin" }), url)).toBe(true);
     expect(isSameOrigin(new Headers({ "sec-fetch-site": "cross-site" }), url)).toBe(false);
     expect(isSameOrigin(new Headers(), url)).toBe(false);
+    // The Host header the browser used wins over a normalised request URL.
+    expect(
+      isSameOrigin(new Headers({ origin: "http://localhost:4310", host: "localhost:4310" }), url),
+    ).toBe(true);
+    expect(
+      isSameOrigin(new Headers({ origin: "http://evil.test", host: "localhost:4310" }), url),
+    ).toBe(false);
   });
 
   it("compares tokens exactly", () => {

@@ -7,11 +7,13 @@ import { timingSafeEqual } from "node:crypto";
 export function isSameOrigin(headers: Headers, requestUrl: string): boolean {
   const origin = headers.get("origin");
   const expected = new URL(requestUrl);
+  // Compare with the Host the browser actually addressed; frameworks may normalise request.url.
+  const expectedHost = headers.get("host") ?? expected.host;
   if (origin) {
     if (origin === "null") return false;
     try {
       const parsed = new URL(origin);
-      return parsed.protocol === expected.protocol && parsed.host === expected.host;
+      return parsed.protocol === expected.protocol && parsed.host === expectedHost;
     } catch {
       return false;
     }
