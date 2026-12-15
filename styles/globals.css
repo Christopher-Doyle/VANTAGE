@@ -7,6 +7,7 @@
 @import "./settings.css";
 @import "./overview.css";
 @import "./budgets.css";
+@import "./forecast.css";
 
 *,
 *::before,
